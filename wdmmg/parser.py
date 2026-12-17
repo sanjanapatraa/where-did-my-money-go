@@ -23,7 +23,9 @@ def _find(cols: list[str], hints: list[str]) -> str | None:
         for c, n in norm.items():
             if n == h:
                 return c
-    for h in hints:  # then substring
+    for h in hints:  # then substring (short codes like "dr"/"cr" only match exactly)
+        if len(h) <= 3:
+            continue
         for c, n in norm.items():
             if h in n:
                 return c
@@ -52,7 +54,7 @@ def normalise(raw: pd.DataFrame) -> pd.DataFrame:
     cols = list(raw.columns)
     dcol, desc = _find(cols, DATE_HINTS), _find(cols, DESC_HINTS)
     if dcol is None or desc is None:
-        raise ValueError(f"Could not find date/description columns in {cols}")
+        raise ValueError(f"Could not find a date and a description column. Columns found: {cols[:12]}")
     debit, credit = _find(cols, DEBIT_HINTS), _find(cols, CREDIT_HINTS)
     out = pd.DataFrame({
         "date": parse_dates(raw[dcol]),
@@ -65,7 +67,7 @@ def normalise(raw: pd.DataFrame) -> pd.DataFrame:
     else:
         acol = _find(cols, AMOUNT_HINTS)
         if acol is None:
-            raise ValueError(f"Could not find amount columns in {cols}")
+            raise ValueError(f"Could not find amount columns (debit/credit or amount). Columns found: {cols[:12]}")
         amt = _to_num(raw[acol])
         type_col = _find(cols, ["type", "dr/cr", "drcr", "cr/dr"])
         if type_col is not None:
@@ -89,6 +91,17 @@ LINE_RE = re.compile(
     r"^(?P<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2} \w{3} \d{2,4})\s+"
     r"(?P<desc>.+?)\s+(?P<a1>[\d,]+\.\d{2})(?:\s+(?P<a2>[\d,]+\.\d{2}))?(?:\s+(?P<a3>[\d,]+\.\d{2}))?\s*$"
 )
+
+
+CREDIT_WORDS = re.compile(r"\b(CR|SALARY|REFUND|CREDIT|CREDITED|DEPOSIT|INTEREST CREDITED|CASHBACK|PENSION)\b", re.I)
+DEBIT_WORDS = re.compile(r"\b(DR|CHARGES?|FEE|WDL|WITHDRAWAL|DEBIT|PURCHASE|POS|EMI|PREMIUM)\b", re.I)
+
+
+def keyword_direction(desc: str) -> str | None:
+    debit, credit = bool(DEBIT_WORDS.search(desc)), bool(CREDIT_WORDS.search(desc))
+    if debit != credit:
+        return "debit" if debit else "credit"
+    return None
 
 
 def read_pdf(file) -> pd.DataFrame:
@@ -123,10 +136,13 @@ def read_pdf(file) -> pd.DataFrame:
             continue
         nums = [float(x.replace(",", "")) for x in (m["a1"], m["a2"], m["a3"]) if x]
         amount, balance = nums[0], nums[-1] if len(nums) > 1 else None
-        if balance is not None and prev_balance is not None:
-            direction = "credit" if balance > prev_balance else "debit"
-        else:
-            direction = "credit" if re.search(r"\b(CR|SALARY|REFUND|CREDIT)\b", m["desc"], re.I) else "debit"
+        if balance is not None and prev_balance is not None and abs(prev_balance + amount - balance) < 0.011:
+            direction = "credit"
+        elif balance is not None and prev_balance is not None and abs(prev_balance - amount - balance) < 0.011:
+            direction = "debit"
+        else:  # first row, or same-day rows printed out of balance order
+            direction = keyword_direction(m["desc"]) or (
+                "credit" if balance is not None and prev_balance is not None and balance > prev_balance else "debit")
         prev_balance = balance
         rows.append({"date": m["date"], "description": m["desc"], "amount": amount, "direction": direction})
     if not rows:
@@ -136,7 +152,62 @@ def read_pdf(file) -> pd.DataFrame:
     return df.dropna(subset=["date"]).reset_index(drop=True)
 
 
-def read_statement(file, filename: str) -> pd.DataFrame:
-    if filename.lower().endswith(".pdf"):
-        return read_pdf(file)
-    return read_csv(file)
+MAX_BYTES = 10 * 1024 * 1024
+MAX_ROWS = 50_000
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+class StatementError(ValueError):
+    """A problem with the uploaded file, safe to show to the user."""
+
+
+def _sanitise(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df["description"] = (df["description"].astype(str).map(lambda t: CONTROL.sub(" ", t))
+                         .str.replace(r"\s+", " ", regex=True).str.strip().str[:300])
+    df = df[df["description"].str.len() > 0]
+    df = df[df["amount"].between(0.01, 1e9)]
+    if df.empty:
+        raise StatementError("No valid transactions found (need dates, descriptions and non-zero amounts).")
+    return df.reset_index(drop=True)
+
+
+def read_statement(data: bytes, filename: str) -> pd.DataFrame:
+    """Validate an upload (size, type by content, encoding, row count) and parse it."""
+    if len(data) == 0:
+        raise StatementError("The file is empty.")
+    if len(data) > MAX_BYTES:
+        raise StatementError("File is larger than 10 MB.")
+    name = filename.lower()
+    if data[:5] == b"%PDF-":
+        if not name.endswith(".pdf"):
+            raise StatementError("File content is a PDF but the extension says otherwise.")
+        try:
+            df = read_pdf(io.BytesIO(data))
+        except ValueError as e:
+            raise StatementError(str(e)) from None
+        except Exception:
+            raise StatementError("Could not read this PDF (is it password-protected or scanned?).") from None
+    elif name.endswith(".pdf"):
+        raise StatementError("This file has a .pdf extension but is not a PDF.")
+    else:
+        if b"\x00" in data[:4096]:
+            raise StatementError("This doesn't look like a text CSV file.")
+        text = None
+        for enc in ("utf-8-sig", "cp1252", "latin-1"):
+            try:
+                text = data.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        try:
+            raw = pd.read_csv(io.StringIO(text), sep=None, engine="python", dtype=str, nrows=MAX_ROWS + 1)
+        except Exception:
+            raise StatementError("Could not parse the CSV. Is it comma/semicolon separated with a header row?") from None
+        if len(raw) > MAX_ROWS:
+            raise StatementError(f"More than {MAX_ROWS:,} rows; please upload a shorter period.")
+        try:
+            df = normalise(raw)
+        except ValueError as e:
+            raise StatementError(str(e)) from None
+    return _sanitise(df)

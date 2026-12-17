@@ -1,77 +1,105 @@
-"""Next-month spend forecast: per-category linear regression on trend + recent history.
+"""Next-month spend forecasting with a global gradient-boosting model.
 
-Kept deliberately small (scikit-learn only) so it deploys anywhere; with 1-2 years of
-monthly data a linear model beats heavier options like Prophet on backtests.
+One model is trained across 4,500 real bank accounts (Berka PKDD'99) on scale-free features: every series
+is divided by its own recent level, so the same model works for CZK accounts in 1998 and INR statements
+today. Quantile models give an 80% prediction interval.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+import joblib
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import Ridge
 
-EXCLUDE = {"Transfers", "Income"}
-FESTIVE = {10, 11, 12}
-
-
-def monthly_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    """Months x categories spend table, dropping a trailing partial month."""
-    d = df[(df["direction"] == "debit") & (~df["category"].isin(EXCLUDE))].copy()
-    d["month"] = d["date"].dt.to_period("M")
-    m = d.pivot_table(index="month", columns="category", values="amount", aggfunc="sum", fill_value=0.0)
-    if len(m):
-        full = pd.period_range(m.index.min(), m.index.max(), freq="M")
-        m = m.reindex(full, fill_value=0.0)
-        last_day = df["date"].max()
-        if last_day.day < last_day.days_in_month - 3 and len(m) > 1:
-            m = m.iloc[:-1]
-    return m
+MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "forecaster.joblib"
+FEATURES = ["lag1", "lag2", "lag3", "lag6", "lag12", "mean3", "mean6", "std6", "min6", "max6", "trend6",
+            "target_month", "n_hist"]
 
 
-def _features(series: np.ndarray, months: pd.PeriodIndex) -> tuple[np.ndarray, np.ndarray]:
-    X, y = [], []
-    for i in range(2, len(series)):
-        X.append([i, series[i - 1], series[i - 3:i].mean() if i >= 3 else series[:i].mean(),
-                  float(months[i].month in FESTIVE)])
-        y.append(series[i])
-    return np.array(X), np.array(y)
-
-
-def _predict_next(series: np.ndarray, months: pd.PeriodIndex) -> float:
-    """Forecast the month after `months[-1]` for one category."""
+def make_features(series: np.ndarray, target_month: int) -> dict | None:
+    """Features for forecasting the value right after `series` (scaled by the series' 6-month mean)."""
     n = len(series)
-    if n < 6:  # too little history to fit: recent average
-        return float(series[-3:].mean()) if n else 0.0
-    X, y = _features(series, months)
-    model = Ridge(alpha=1.0).fit(X, y)
-    nxt = months[-1] + 1
-    x = [[n, series[-1], series[-3:].mean(), float(nxt.month in FESTIVE)]]
-    # Blend with the 3-month mean to keep short-history fits from overshooting.
-    return float(max(0.0, 0.7 * model.predict(x)[0] + 0.3 * series[-3:].mean()))
+    if n < 3:
+        return None
+    hist6 = series[-6:]
+    scale = hist6.mean()
+    if scale <= 0:
+        return None
+    s = series / scale
+    f = {
+        "lag1": s[-1], "lag2": s[-2], "lag3": s[-3],
+        "lag6": s[-6] if n >= 6 else np.nan, "lag12": s[-12] if n >= 12 else np.nan,
+        "mean3": s[-3:].mean(), "mean6": s[-6:].mean(), "std6": s[-6:].std(),
+        "min6": s[-6:].min(), "max6": s[-6:].max(),
+        "trend6": np.polyfit(np.arange(len(s[-6:])), s[-6:], 1)[0] if n >= 4 else 0.0,
+        "target_month": target_month, "n_hist": min(n, 24),
+    }
+    return {"features": f, "scale": scale}
 
 
-def forecast_next(df: pd.DataFrame) -> dict:
-    m = monthly_matrix(df)
-    if m.empty:
-        return {"month": None, "total": 0.0, "by_category": {}}
-    by_cat = {c: _predict_next(m[c].to_numpy(float), m.index) for c in m.columns}
-    return {"month": str(m.index[-1] + 1), "total": float(sum(by_cat.values())),
-            "by_category": dict(sorted(by_cat.items(), key=lambda kv: -kv[1])), "history": m.sum(axis=1)}
-
-
-def backtest(df: pd.DataFrame, horizon: int = 6) -> dict:
-    """Rolling-origin backtest of total monthly spend: MAPE for the model and a naive baseline."""
-    m = monthly_matrix(df)
-    if len(m) < 8:
-        return {"mape": None, "naive_mape": None, "rows": pd.DataFrame()}
-    horizon = min(horizon, len(m) - 6)
+def training_frame(monthly: pd.DataFrame, value: str = "outflow", until: str | None = None,
+                   min_hist: int = 6) -> pd.DataFrame:
+    """Rows = (account, target month) pairs with features computed only from strictly earlier months."""
     rows = []
-    for k in range(len(m) - horizon, len(m)):
-        train = m.iloc[:k]
-        pred = sum(_predict_next(train[c].to_numpy(float), train.index) for c in m.columns)
-        actual = float(m.iloc[k].sum())
-        rows.append({"month": str(m.index[k]), "actual": actual, "forecast": pred,
-                     "naive": float(train.iloc[-1].sum())})
-    r = pd.DataFrame(rows)
-    mape = float((abs(r["actual"] - r["forecast"]) / r["actual"]).mean() * 100)
-    naive = float((abs(r["actual"] - r["naive"]) / r["actual"]).mean() * 100)
-    return {"mape": mape, "naive_mape": naive, "rows": r}
+    for acc, g in monthly.groupby("account_id", sort=False):
+        g = g.sort_values("month")
+        months = pd.PeriodIndex(g["month"], freq="M")
+        vals = g[value].to_numpy(float)
+        for i in range(min_hist, len(vals)):
+            if until is not None and str(months[i]) > until:
+                break
+            fx = make_features(vals[:i], months[i].month)
+            if fx is None:
+                continue
+            rows.append({"account_id": acc, "month": str(months[i]), "y": vals[i] / fx["scale"],
+                         "actual": vals[i], "scale": fx["scale"], "naive": vals[i - 1],
+                         "snaive": vals[i - 12] if i >= 12 else np.nan, "ma3": vals[i - 3:i].mean(), "median6": float(np.median(vals[max(0, i - 6):i])),
+                         **fx["features"]})
+    return pd.DataFrame(rows)
+
+
+class SpendForecaster:
+    """Point forecast (squared error) + 10%/90% quantiles, all HistGradientBoosting."""
+
+    def __init__(self, models: dict):
+        self.models = models
+
+    @classmethod
+    def load(cls) -> "SpendForecaster":
+        return cls(joblib.load(MODEL_PATH))
+
+    def predict_next(self, series: np.ndarray, last_month: pd.Period) -> dict | None:
+        nxt = last_month + 1
+        fx = make_features(np.asarray(series, float), nxt.month)
+        if fx is None:
+            return None
+        X = pd.DataFrame([fx["features"]])[FEATURES]
+        out = {k: float(max(0.0, m.predict(X)[0]) * fx["scale"]) for k, m in self.models.items()}
+        lo, hi = sorted([out["q10"], out["q90"]])
+        return {"month": str(nxt), "point": out["point"], "low": min(lo, out["point"]),
+                "high": max(hi, out["point"])}
+
+
+def monthly_spend(txns: pd.DataFrame, spend_categories: list[str]) -> pd.Series:
+    """Monthly spend (complete months only) from a categorised statement."""
+    d = txns[(txns["direction"] == "debit") & (txns["category"].isin(spend_categories))]
+    if d.empty:
+        return pd.Series(dtype=float)
+    s = d.groupby(d["date"].dt.to_period("M"))["amount"].sum()
+    s = s.reindex(pd.period_range(s.index.min(), s.index.max(), freq="M"), fill_value=0.0)
+    first, last = txns["date"].min(), txns["date"].max()
+    if first.day > 3 and len(s) > 1:
+        s = s.iloc[1:]
+    if last.day < last.days_in_month - 3 and len(s) > 1:
+        s = s.iloc[:-1]
+    return s
+
+
+def forecast_categories(txns: pd.DataFrame, total: float, spend_categories: list[str], months: int = 3) -> dict:
+    """Split the total forecast by each category's share of the last `months` months."""
+    d = txns[(txns["direction"] == "debit") & (txns["category"].isin(spend_categories))]
+    recent = d[d["date"] >= d["date"].max() - pd.DateOffset(months=months)]
+    share = recent.groupby("category")["amount"].sum()
+    share = share / share.sum() if share.sum() else share
+    return (share * total).sort_values(ascending=False).to_dict()

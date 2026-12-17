@@ -101,9 +101,7 @@ TEMPLATES = [
     "UPI-{m}-{handle}@{psp}-{bank}0001234-{ref}",
     "POS {ref6} {m} {city}",
     "{m}*{suffix} {city}",
-    "ACH D- {m}-{ref6}",
-    "NEFT DR-{bank}0000123-{m}-{ref}",
-    "IMPS/{ref}/{m}",
+    "UPI/P2M/{ref}/{m}/Payment/{bank}",
     "{m} {city} IN",
     "BIL/ONL/{ref6}/{m}",
 ]

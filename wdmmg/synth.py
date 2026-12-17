@@ -52,10 +52,10 @@ def labelled_descriptions(n_per_merchant: int = 12, seed: int = 7) -> pd.DataFra
 # Persona: young salaried professional in Bengaluru who orders in a lot.
 MONTHLY_PLAN = {
     # category: (mean transactions per month, weekend multiplier)
-    "Food & Dining": (22, 1.6),
+    "Food & Dining": (18, 1.6),
     "Groceries": (9, 1.3),
-    "Travel": (12, 1.0),
-    "Shopping": (5, 1.4),
+    "Travel": (9, 1.0),
+    "Shopping": (4, 1.4),
     "Entertainment": (3, 2.0),
     "Health": (2, 1.0),
     "Transfers": (4, 1.0),

@@ -1,0 +1,231 @@
+{
+  "model": "TF-IDF (engineered word uni/bi-grams + char 2-5-grams) -> multinomial logistic regression",
+  "selected_alpha": 0.3,
+  "cv_selection": {
+    "0.1": {
+      "accuracy": 0.8803,
+      "macro_f1": 0.8819,
+      "macro_f1_std": 0.0223
+    },
+    "0.3": {
+      "accuracy": 0.8899,
+      "macro_f1": 0.8893,
+      "macro_f1_std": 0.0161
+    },
+    "1.0": {
+      "accuracy": 0.879,
+      "macro_f1": 0.8785,
+      "macro_f1_std": 0.0189
+    }
+  },
+  "training_rows": 65589,
+  "training_sources": {
+    "us_v2": 40987,
+    "upi_train": 24000,
+    "sumeet": 602
+  },
+  "test_set": "rc-mathew/upi-transaction-narrations-synthetic test.csv (hand-labelled, 217 rows)",
+  "ablation_on_test": {
+    "majority_class": {
+      "accuracy": 0.0645,
+      "macro_f1": 0.0061,
+      "weighted_f1": 0.0078,
+      "n": 217
+    },
+    "tfidf_raw_text_upi_only": {
+      "accuracy": 0.8065,
+      "macro_f1": 0.8124,
+      "weighted_f1": 0.8039,
+      "n": 217
+    },
+    "engineered_features_upi_only": {
+      "accuracy": 0.8756,
+      "macro_f1": 0.8781,
+      "weighted_f1": 0.8761,
+      "n": 217
+    },
+    "engineered_features_all_data (final)": {
+      "accuracy": 0.9032,
+      "macro_f1": 0.9027,
+      "weighted_f1": 0.9037,
+      "n": 217
+    }
+  },
+  "test_results": {
+    "overall": {
+      "accuracy": 0.9032,
+      "macro_f1": 0.9027,
+      "weighted_f1": 0.9037,
+      "n": 217
+    },
+    "seen_merchants": {
+      "accuracy": 0.966,
+      "macro_f1": 0.9215,
+      "weighted_f1": 0.9688,
+      "n": 147
+    },
+    "unseen_merchants": {
+      "accuracy": 0.7714,
+      "macro_f1": 0.6531,
+      "weighted_f1": 0.7854,
+      "n": 70
+    },
+    "real_statement_layout": {
+      "accuracy": 0.8857,
+      "macro_f1": 0.8748,
+      "weighted_f1": 0.894,
+      "n": 35
+    },
+    "calibration_ece": 0.0394,
+    "confidence_ge_0.45": {
+      "coverage": 0.9401,
+      "accuracy": 0.9363
+    }
+  },
+  "per_class": {
+    "Food & dining": {
+      "precision": 0.875,
+      "recall": 0.933,
+      "f1-score": 0.903,
+      "support": 15.0
+    },
+    "Groceries": {
+      "precision": 0.889,
+      "recall": 0.8,
+      "f1-score": 0.842,
+      "support": 10.0
+    },
+    "Shopping": {
+      "precision": 0.889,
+      "recall": 0.8,
+      "f1-score": 0.842,
+      "support": 10.0
+    },
+    "Travel & transport": {
+      "precision": 0.75,
+      "recall": 0.9,
+      "f1-score": 0.818,
+      "support": 10.0
+    },
+    "Bills & utilities": {
+      "precision": 0.889,
+      "recall": 0.8,
+      "f1-score": 0.842,
+      "support": 10.0
+    },
+    "Entertainment & subscriptions": {
+      "precision": 0.867,
+      "recall": 0.867,
+      "f1-score": 0.867,
+      "support": 15.0
+    },
+    "Health": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 11.0
+    },
+    "Rent": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 10.0
+    },
+    "Insurance": {
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1-score": 0.947,
+      "support": 10.0
+    },
+    "Loan EMI": {
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1-score": 0.9,
+      "support": 10.0
+    },
+    "Credit card payment": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1-score": 0.889,
+      "support": 10.0
+    },
+    "Investments": {
+      "precision": 0.875,
+      "recall": 0.7,
+      "f1-score": 0.778,
+      "support": 10.0
+    },
+    "Cash withdrawal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 10.0
+    },
+    "Bank charges & penalties": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 14.0
+    },
+    "Transfer out": {
+      "precision": 0.667,
+      "recall": 1.0,
+      "f1-score": 0.8,
+      "support": 10.0
+    },
+    "Transfer in": {
+      "precision": 0.769,
+      "recall": 1.0,
+      "f1-score": 0.87,
+      "support": 10.0
+    },
+    "Salary": {
+      "precision": 0.909,
+      "recall": 1.0,
+      "f1-score": 0.952,
+      "support": 10.0
+    },
+    "Refund & cashback": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1-score": 0.857,
+      "support": 12.0
+    },
+    "Interest & dividend": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 10.0
+    },
+    "Other": {
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1-score": 0.947,
+      "support": 10.0
+    }
+  },
+  "classes": [
+    "Bank charges & penalties",
+    "Bills & utilities",
+    "Cash withdrawal",
+    "Credit card payment",
+    "Entertainment & subscriptions",
+    "Food & dining",
+    "Groceries",
+    "Health",
+    "Insurance",
+    "Interest & dividend",
+    "Investments",
+    "Loan EMI",
+    "Other",
+    "Refund & cashback",
+    "Rent",
+    "Salary",
+    "Shopping",
+    "Transfer in",
+    "Transfer out",
+    "Travel & transport"
+  ],
+  "sklearn_version": "1.10.0",
+  "train_seconds": 237.0
+}

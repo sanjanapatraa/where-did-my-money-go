@@ -1,0 +1,579 @@
+"""All pages of the app. Each function renders one page."""
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+from wdmmg.categoriser import LOW_CONFIDENCE, explain
+from wdmmg.datasets import SPEND, TAXONOMY
+from wdmmg.store import QUERIES
+
+from . import state
+from .theme import PALETTE, esc, kpi, money, page_header, section, style, countup_hero
+
+ROOT = state.ROOT
+MONTHS_FMT = "%B %Y"
+
+
+def _month_label(m: str) -> str:
+    return pd.Period(m).strftime(MONTHS_FMT)
+
+
+def _pick_month(a) -> str:
+    months = sorted(a.insights["monthly_summary"]["month"], reverse=True)
+    default = st.session_state.get("month", months[0])
+    if default not in months:
+        default = months[0]
+    m = st.sidebar.selectbox("Month", months, index=months.index(default), format_func=_month_label, key="month_pick")
+    st.session_state["month"] = m
+    return m
+
+
+def _safe_csv(df: pd.DataFrame) -> bytes:
+    """CSV export hardened against spreadsheet formula injection (cells starting with = + - @)."""
+    out = df.copy()
+    for c in out.select_dtypes(include=["object", "string"]).columns:
+        out[c] = out[c].astype(str).map(lambda v: "'" + v if v[:1] in ("=", "+", "-", "@") else v)
+    return out.to_csv(index=False).encode()
+
+
+# ====================================================================== home
+def home():
+    st.markdown("""
+    <div class="hero"><div class="orb"></div>
+      <div class="eyebrow">Personal finance intelligence</div>
+      <h1>Where did my<br><span class="grad">money go?</span></h1>
+      <p>Drop in a bank statement. An NLP model reads every cryptic UPI narration, SQL slices your spending,
+      a forecaster trained on 4,500 real bank accounts predicts next month, and you find out the
+      uncomfortable truth about your food delivery habit.</p>
+    </div>""", unsafe_allow_html=True)
+    st.write("")
+
+    left, right = st.columns([1.15, 1], gap="large")
+    with left:
+        section("Upload your statement", "CSV or text PDF · max 10 MB · processed in memory, never stored")
+        up = st.file_uploader("Statement", type=["csv", "pdf"], label_visibility="collapsed")
+        cur = st.selectbox("Currency", ["INR", "USD", "EUR", "GBP", "CZK"], index=0)
+        if up is not None and st.button("Analyse my statement", type="primary", width="stretch"):
+            if state.load(up.getvalue(), up.name, cur, "Your statement"):
+                st.switch_page(st.session_state["pages"]["dashboard"])
+        st.caption("Columns are detected by name: Date / Txn Date, Narration / Description / Particulars, "
+                   "Withdrawal & Deposit (or Debit & Credit, or one signed Amount). Dates are read day-first.")
+    with right:
+        section("Or explore a demo")
+        for key, d in state.DEMOS.items():
+            tone = "ok" if d["badge"] == "REAL DATA" else "warn"
+            st.markdown(f'<div class="card"><span class="pill {tone}">{esc(d["badge"])}</span>'
+                        f'<h4 style="margin:.6rem 0 .2rem">{esc(d["title"])}</h4>'
+                        f'<div class="muted" style="font-size:.92rem">{esc(d["desc"])}</div></div>',
+                        unsafe_allow_html=True)
+            if st.button(f"Open {d['title'].lower()}", key=f"demo_{key}", width="stretch"):
+                state.load_demo(key)
+                st.switch_page(st.session_state["pages"]["dashboard"])
+            st.write("")
+
+    section("How it works")
+    cols = st.columns(4)
+    steps = [("Parse", "Bank-format detection for CSV & PDF, with validation and sanitising."),
+             ("Understand", "TF-IDF + logistic regression over engineered tokens (UPI handles, MCC codes)."),
+             ("Query", "SQLite with window functions: LAG, DENSE_RANK, running sums, PERCENT_RANK."),
+             ("Predict", "Gradient boosting trained on 4,500 real accounts, with 80% prediction intervals.")]
+    for i, (c, (t, s)) in enumerate(zip(cols, steps), 1):
+        c.markdown(f'<div class="card d{i}"><div class="step"><div class="n">{i}</div><div><b>{t}</b>'
+                   f'<div class="muted" style="font-size:.88rem;margin-top:4px">{s}</div></div></div></div>',
+                   unsafe_allow_html=True)
+
+    cd = state.card()
+    if cd:
+        section("Measured, not claimed", "independent test sets · see Model lab")
+        r = cd["test_results"]
+        fc = json.loads((ROOT / "models" / "forecaster_card.json").read_text())
+        c = st.columns(4)
+        kpi(c[0], "Categoriser accuracy", f"{r['overall']['accuracy']:.1%}", "hand-labelled Indian test set", "good", 1)
+        kpi(c[1], "Macro F1 (20 classes)", f"{r['overall']['macro_f1']:.3f}", "every category weighted equally", "muted", 2)
+        gb, best = fc["results"]["hist_gbm_global"], min(
+            (v["WAPE_%"] for k, v in fc["results"].items() if k != "hist_gbm_global"))
+        kpi(c[2], "Forecast error (WAPE)", f"{gb['WAPE_%']:.1f}%", f"best baseline {best:.1f}%", "good", 3)
+        kpi(c[3], "Training data", f"{cd['training_rows']:,}", "labelled narrations, 3 public sources", "muted", 4)
+
+
+# ====================================================================== dashboard
+def dashboard():
+    a = state.require_analysis()
+    cur = state.currency()
+    m = _pick_month(a)
+    ms = a.insights["monthly_summary"].set_index("month")
+    cm = a.insights["category_mom"]
+    tm = a.insights["top_merchants"]
+    row = ms.loc[m]
+    page_header(_month_label(m), f"{st.session_state['source']['label']} · {len(a.txns):,} transactions",
+                "Dashboard")
+    for w in a.warnings:
+        st.info(w)
+
+    month_tm = tm[tm["month"] == m]
+    fun = month_tm[month_tm["category"].isin(["Food & dining", "Shopping", "Entertainment & subscriptions",
+                                              "Travel & transport", "Groceries"])]
+    pick = fun.iloc[0] if not fun.empty else (month_tm.iloc[0] if not month_tm.empty else None)
+    if pick is not None:
+        visits = int(pick["visits"])
+        countup_hero("You spent", pick["spend"], cur, str(pick["merchant"]).title(), "this month",
+                     f"{visits} payment{'s' if visits != 1 else ''} · {pick['category']} · "
+                     f"{pick['spend'] / max(row['spend'], 1):.0%} of everything you spent")
+
+    c = st.columns(4)
+    mom = row["mom_change_pct"]
+    kpi(c[0], "Spent", money(row["spend"], cur),
+        "first month" if pd.isna(mom) else f"{'▲' if mom > 0 else '▼'} {abs(mom):.1f}% vs last month",
+        "muted" if pd.isna(mom) else ("up" if mom > 0 else "down"), 1)
+    sr = row["savings_rate_pct"]
+    kpi(c[1], "Savings rate", "–" if pd.isna(sr) else f"{sr:.0f}%", f"income {money(row['income'], cur)}",
+        "good" if (not pd.isna(sr) and sr >= 20) else "up", 2)
+    kpi(c[2], "Moved, not spent", money(row["moved_out"], cur), "transfers · EMIs · investments", "muted", 3)
+    fc = a.forecast
+    kpi(c[3], "Next month (forecast)", money(fc["point"], cur) if fc else "–",
+        f"80% range {money(fc['low'], cur)} – {money(fc['high'], cur)}" if fc else "needs 3+ months", "muted", 4)
+
+    left, right = st.columns([1, 1.35], gap="medium")
+    mc = cm[cm["month"] == m]
+    with left:
+        fig = px.pie(mc, names="category", values="spend", hole=.66, color="category", color_discrete_map=PALETTE)
+        fig.update_traces(textinfo="none", sort=True, marker=dict(line=dict(color="#0A0B16", width=3)),
+                          hovertemplate="<b>%{label}</b><br>%{value:,.0f} · %{percent}<extra></extra>")
+        fig.add_annotation(text=f"<b>{money(row['spend'], cur)}</b><br><span style='font-size:12px;color:#94A3B8'>"
+                                f"{int(mc['txns'].sum())} payments</span>", showarrow=False, font=dict(size=20))
+        fig.update_layout(title="Where it went")
+        style(fig, 430)
+        fig.update_layout(legend=dict(orientation="v", x=1.0, y=0.5, yanchor="middle", font=dict(size=11)),
+                          margin=dict(l=0, r=0, t=48, b=0))
+        st.plotly_chart(fig, width="stretch")
+    with right:
+        mv = mc.dropna(subset=["prev_spend"]).assign(delta=lambda d: d["spend"] - d["prev_spend"])
+        mv = mv[mv["delta"].abs() >= 1]
+        mv = mv.reindex(mv["delta"].abs().sort_values().index).tail(8)
+        if mv.empty:
+            st.info("Month-over-month changes appear from the second month.")
+        else:
+            fig = go.Figure(go.Bar(
+                x=mv["delta"], y=mv["category"], orientation="h",
+                marker=dict(color=["#34D399" if d < 0 else "#F87171" for d in mv["delta"]], cornerradius=6),
+                text=[f"{'+' if d > 0 else '−'}{money(abs(d), cur)}" for d in mv["delta"]], textposition="outside",
+                customdata=mv["mom_change_pct"], hovertemplate="%{y}: %{text} (%{customdata:+.0f}%)<extra></extra>"))
+            fig.update_layout(title="Biggest changes vs last month")
+            style(fig, 430, legend=False)
+            pad = mv["delta"].abs().max() * 0.45
+            fig.update_xaxes(visible=False, range=[min(0, mv["delta"].min()) - pad, max(0, mv["delta"].max()) + pad])
+            fig.update_layout(margin=dict(l=8, r=8, t=48, b=8))
+            st.plotly_chart(fig, width="stretch")
+
+    fig = px.bar(cm, x="month", y="spend", color="category", color_discrete_map=PALETTE,
+                 category_orders={"category": TAXONOMY})
+    fig.add_scatter(x=ms.index, y=ms["spend_3m_avg"], mode="lines", name="3-month average",
+                    line=dict(color="#F8FAFC", width=2.5, dash="dot", shape="spline"))
+    fig.update_traces(selector=dict(type="bar"), marker_cornerradius=3,
+                      hovertemplate="%{x}<br>%{fullData.name}: %{y:,.0f}<extra></extra>")
+    fig.update_layout(title="Spending, month by month", barmode="stack")
+    st.plotly_chart(style(fig, 440), width="stretch")
+
+    dr = a.insights["daily_running"]
+    prev = str(pd.Period(m) - 1)
+    fig = go.Figure()
+    for mm, name, color in [(prev, "Last month", "rgba(148,163,184,.7)"), (m, "This month", "#8B5CF6")]:
+        d = dr[dr["month"] == mm]
+        if d.empty:
+            continue
+        fig.add_scatter(x=pd.to_datetime(d["txn_date"]).dt.day, y=d["cumulative"], name=name, mode="lines",
+                        line=dict(color=color, width=3, shape="hv"), fill="tozeroy" if mm == m else None,
+                        fillcolor="rgba(139,92,246,.15)", hovertemplate="Day %{x}: %{y:,.0f}<extra></extra>")
+    fig.update_layout(title="How fast the month burned", xaxis_title="Day of month")
+    st.plotly_chart(style(fig, 340), width="stretch")
+
+
+# ====================================================================== merchants
+def merchants():
+    a = state.require_analysis()
+    cur = state.currency()
+    m = _pick_month(a)
+    page_header("Merchants & subscriptions", "Who gets your money, how often, and what quietly renews.", "Explore")
+    tm = a.insights["top_merchants"]
+    left, right = st.columns([1.35, 1], gap="medium")
+    with left:
+        d = tm[tm["month"] == m].sort_values("spend")
+        fig = px.bar(d, x="spend", y="merchant", color="category", orientation="h", color_discrete_map=PALETTE,
+                     text=d["visits"].map(lambda v: f"{v}×"))
+        fig.update_traces(textposition="inside", marker_cornerradius=5,
+                          hovertemplate="<b>%{y}</b><br>%{x:,.0f}<extra></extra>")
+        fig.update_layout(title=f"Top merchants · {_month_label(m)}", yaxis=dict(categoryorder="total ascending"))
+        st.plotly_chart(style(fig, 470), width="stretch")
+    with right:
+        w = a.insights["weekday_pattern"]
+        w["day"] = w["dow"].map(dict(enumerate(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])))
+        fig = go.Figure(go.Barpolar(r=w["spend"], theta=w["day"], marker=dict(
+            color=w["spend"], colorscale=[[0, "#312E81"], [.5, "#8B5CF6"], [1, "#EC4899"]], line_color="#0A0B16"),
+            hovertemplate="%{theta}: %{r:,.0f}<extra></extra>"))
+        fig.update_layout(title="Your spending week (all months)", polar=dict(
+            bgcolor="rgba(0,0,0,0)", radialaxis=dict(showticklabels=False, gridcolor="rgba(255,255,255,.08)"),
+            angularaxis=dict(gridcolor="rgba(255,255,255,.08)", direction="clockwise")))
+        st.plotly_chart(style(fig, 470, legend=False), width="stretch")
+
+    rec = a.insights["recurring"]
+    section("Recurring charges", "same merchant, 3+ months, stable amount (detected in SQL)")
+    if rec.empty:
+        st.info("No recurring charges detected yet (needs 3+ months).")
+    else:
+        c1, c2 = st.columns([1, 2.2])
+        kpi(c1, "Yearly cost of everything that renews", money(rec["yearly_cost"].sum(), cur),
+            f"{len(rec)} recurring merchants", "up", 1)
+        c2.dataframe(rec, hide_index=True, width="stretch", column_config={
+            "avg_amount": st.column_config.NumberColumn("Typical charge", format="%.0f"),
+            "yearly_cost": st.column_config.ProgressColumn("Yearly cost", format="%.0f", min_value=0,
+                                                           max_value=float(rec["yearly_cost"].max())),
+            "months": st.column_config.NumberColumn("Months seen"), "last_charged": "Last charged"})
+
+    section("Pareto view", "how few categories make up most of your spending")
+    ct = a.insights["category_totals"]
+    fig = go.Figure()
+    fig.add_bar(x=ct["category"], y=ct["spend"], marker=dict(color=[PALETTE.get(c, "#888") for c in ct["category"]],
+                                                              cornerradius=6), name="Total spend")
+    fig.add_scatter(x=ct["category"], y=ct["cumulative_share_pct"], yaxis="y2", mode="lines+markers",
+                    name="Cumulative %", line=dict(color="#FBBF24", width=3, shape="spline"))
+    fig.update_layout(yaxis2=dict(overlaying="y", side="right", range=[0, 105], ticksuffix="%", showgrid=False))
+    st.plotly_chart(style(fig, 380), width="stretch")
+
+    section("Biggest single payments")
+    st.dataframe(a.insights["biggest_purchases"], hide_index=True, width="stretch", column_config={
+        "amount": st.column_config.NumberColumn("Amount", format="%.0f"),
+        "percentile": st.column_config.NumberColumn("Percentile", format="%.1f")})
+
+
+# ====================================================================== alerts
+def alerts():
+    a = state.require_analysis()
+    cur = state.currency()
+    page_header("Unusual activity", "Explainable checks: outliers per category, duplicate charges, new big merchants.",
+                "Anomaly detection")
+    an = a.anomalies
+    if an.empty:
+        st.success("Nothing unusual found. Every payment looks like your normal pattern.")
+        return
+    c = st.columns(3)
+    kpi(c[0], "Flagged payments", f"{len(an)}", f"{len(an) / max(1, (a.txns['direction'] == 'debit').sum()):.1%} "
+        "of debits", "up", 1)
+    kpi(c[1], "Value flagged", money(an["amount"].sum(), cur), "worth a second look", "muted", 2)
+    dup = an["reason"].str.contains("twice").sum()
+    kpi(c[2], "Possible duplicates", f"{dup}", "same merchant + amount ≤ 2 days", "up" if dup else "good", 3)
+
+    d = a.txns[(a.txns["direction"] == "debit") & a.txns["category"].isin(SPEND)]
+    fig = go.Figure()
+    fig.add_scatter(x=d["date"], y=d["amount"], mode="markers", name="Normal",
+                    marker=dict(size=6, color="rgba(148,163,184,.35)"),
+                    hovertemplate="%{x|%d %b %Y}<br>%{y:,.0f}<extra></extra>")
+    fig.add_scatter(x=an["date"], y=an["amount"], mode="markers", name="Flagged",
+                    marker=dict(size=13, color="#F87171", line=dict(color="white", width=1.5), symbol="diamond"),
+                    text=an["merchant"] + "<br>" + an["reason"], hovertemplate="%{text}<br>%{y:,.0f}<extra></extra>")
+    fig.update_yaxes(type="log", title="amount (log scale)")
+    fig.update_layout(title="Every payment, with the unusual ones highlighted")
+    st.plotly_chart(style(fig, 420), width="stretch")
+
+    section("Review list")
+    for r in an.head(25).itertuples():
+        st.markdown(f'<div class="card alert" style="margin-bottom:10px;padding:14px 18px">'
+                    f'<b>{esc(r.merchant)}</b> · {money(r.amount, cur)} · <span class="muted">{r.date:%d %b %Y} · '
+                    f'{esc(r.category)}</span><br><span class="pill warn">⚠ {esc(r.reason)}</span></div>',
+                    unsafe_allow_html=True)
+
+
+# ====================================================================== forecast
+def forecast():
+    a = state.require_analysis()
+    cur = state.currency()
+    page_header("Forecast & what-if", "Next month's spend from a model trained on 4,500 real bank accounts.",
+                "Prediction")
+    s, fc = a.monthly, a.forecast
+    if fc is None:
+        st.warning("Forecasting needs at least 3 complete months of spending.")
+        return
+    x = [str(p) for p in s.index]
+    fig = go.Figure()
+    fig.add_scatter(x=x, y=s.values, mode="lines+markers", name="Actual spend",
+                    line=dict(color="#8B5CF6", width=3, shape="spline"), marker=dict(size=7),
+                    hovertemplate="%{x}: %{y:,.0f}<extra></extra>")
+    fig.add_scatter(x=[x[-1], fc["month"], fc["month"], x[-1]], y=[s.values[-1], fc["high"], fc["low"], s.values[-1]],
+                    fill="toself", fillcolor="rgba(236,72,153,.18)", line=dict(width=0), name="80% range",
+                    hoverinfo="skip")
+    fig.add_scatter(x=[x[-1], fc["month"]], y=[s.values[-1], fc["point"]], mode="lines+markers", name="Forecast",
+                    line=dict(color="#EC4899", width=3, dash="dash"),
+                    marker=dict(size=[0, 16], symbol="star", color="#FBBF24"),
+                    hovertemplate="%{x}: %{y:,.0f}<extra></extra>")
+    fig.update_layout(title="Monthly spending and next month's forecast")
+    st.plotly_chart(style(fig, 430), width="stretch")
+    c = st.columns(3)
+    kpi(c[0], f"Forecast · {_month_label(fc['month'])}", money(fc["point"], cur), "median prediction", "muted", 1)
+    kpi(c[1], "Likely range (80%)", f"{money(fc['low'], cur)} – {money(fc['high'], cur)}",
+        "quantile gradient boosting", "muted", 2)
+    last = s.values[-1]
+    kpi(c[2], "vs last month", f"{(fc['point'] - last) / last:+.1%}" if last else "–", money(last, cur), "muted", 3)
+
+    section("What-if savings simulator", "drag to cut a category and see a year of savings")
+    by = a.forecast_by_category
+    cats = [k for k, v in by.items() if v > 0][:6]
+    cols = st.columns(3)
+    cuts = {}
+    for i, cname in enumerate(cats):
+        cuts[cname] = cols[i % 3].slider(f"{cname} · {money(by[cname], cur)}/mo", 0, 60, 0, 5, format="-%d%%",
+                                         key=f"cut_{cname}")
+    monthly_save = sum(by[k] * v / 100 for k, v in cuts.items())
+    months = np.arange(1, 13)
+    fig = go.Figure(go.Bar(x=[f"M{i}" for i in months], y=monthly_save * months,
+                           marker=dict(color=monthly_save * months, colorscale=[[0, "#312E81"], [1, "#34D399"]],
+                                       cornerradius=6), hovertemplate="%{x}: %{y:,.0f} saved<extra></extra>"))
+    fig.update_layout(title=f"Saved after 12 months: {money(monthly_save * 12, cur)}")
+    st.plotly_chart(style(fig, 320, legend=False), width="stretch")
+
+
+# ====================================================================== personality
+def personality():
+    a = state.require_analysis()
+    p = a.personality
+    page_header("Your spending personality", "Derived from each category's share of your discretionary spend.",
+                "Who you are, financially")
+    left, right = st.columns([1, 1.2], gap="large")
+    with left:
+        top = p["shares"].index[0] if len(p["shares"]) else "–"
+        st.markdown(f'<div class="persona"><div class="emoji">{p["emoji"]}</div><h2>{esc(p["label"])}</h2>'
+                    f'<p class="muted">{esc(p["blurb"])}</p><span class="pill">Savings rate {p["savings_rate"]:.0%}'
+                    f'</span><span class="pill">Top category: {esc(top)}</span></div>', unsafe_allow_html=True)
+    with right:
+        sh = p["shares"]
+        if len(sh) >= 3:
+            short = {"Entertainment & subscriptions": "Entertainment", "Travel & transport": "Travel",
+                     "Cash withdrawal": "Cash", "Food & dining": "Food"}
+            theta = [short.get(c, c) for c in sh.index]
+            fig = go.Figure(go.Scatterpolar(r=list(sh.values * 100) + [sh.values[0] * 100],
+                                            theta=theta + [theta[0]], fill="toself",
+                                            line=dict(color="#8B5CF6", width=2), fillcolor="rgba(139,92,246,.3)",
+                                            hovertemplate="%{theta}: %{r:.1f}%<extra></extra>"))
+            fig.update_layout(title="Discretionary spend fingerprint", polar=dict(
+                bgcolor="rgba(0,0,0,0)", radialaxis=dict(ticksuffix="%", gridcolor="rgba(255,255,255,.1)"),
+                angularaxis=dict(gridcolor="rgba(255,255,255,.1)")))
+            style(fig, 440, legend=False)
+            fig.update_layout(margin=dict(l=70, r=70, t=60, b=40))
+            st.plotly_chart(fig, width="stretch")
+        else:
+            st.info("Not enough discretionary categories to draw a fingerprint.")
+
+    from wdmmg.personality import RULES
+    section("How the label was decided", "your share of discretionary spend vs. each persona's trigger")
+    rows = [{"persona": f"{lab.replace('The ', '')}", "category": c, "you": float(p["shares"].get(c, 0)) * 100,
+             "trigger": t * 100} for c, t, lab in RULES]
+    r = pd.DataFrame(rows).sort_values("you")
+    fig = go.Figure()
+    fig.add_bar(x=r["you"], y=r["persona"] + " · " + r["category"], orientation="h", name="You",
+                marker=dict(color=["#EC4899" if y >= t else "#6366F1" for y, t in zip(r["you"], r["trigger"])],
+                            cornerradius=6), hovertemplate="you: %{x:.1f}%<extra></extra>")
+    fig.add_scatter(x=r["trigger"], y=r["persona"] + " · " + r["category"], mode="markers", name="Trigger",
+                    marker=dict(symbol="line-ns", size=22, line=dict(width=3, color="#FBBF24")),
+                    hovertemplate="trigger: %{x:.0f}%<extra></extra>")
+    fig.update_xaxes(ticksuffix="%")
+    st.plotly_chart(style(fig, 360), width="stretch")
+    st.caption(f"Savings rate {p['savings_rate']:.0%} (30%+ with no trigger crossed → Steady Saver). "
+               "A bar past its yellow line triggers that persona; the biggest relative overshoot wins.")
+
+
+# ====================================================================== transactions
+def transactions():
+    a = state.require_analysis()
+    cur = state.currency()
+    page_header("Transactions", "Search, review low-confidence predictions, see why the model decided, and teach it.",
+                "Human in the loop")
+    t = a.txns
+    low = t[t["confidence"] < LOW_CONFIDENCE]
+    c = st.columns(3)
+    kpi(c[0], "Transactions", f"{len(t):,}", f"{t['merchant'].nunique():,} merchants", "muted", 1)
+    kpi(c[1], "Needs review", f"{len(low):,}", f"model confidence < {LOW_CONFIDENCE:.0%}", "up" if len(low) else "good", 2)
+    kpi(c[2], "Your rules", f"{len(state.store().corrections())}", "applied before the model", "muted", 3)
+
+    tab1, tab2 = st.tabs(["Review & teach", "Why this category?"])
+    with tab1:
+        f1, f2, f3 = st.columns([2, 1.2, 1])
+        q = f1.text_input("Search", placeholder="zomato, uber, rent…", label_visibility="collapsed")
+        cat = f2.selectbox("Category", ["All"] + TAXONOMY, label_visibility="collapsed")
+        only_low = f3.toggle("Low confidence only", value=len(low) > 0)
+        v = t
+        if q:
+            v = v[v["description"].str.contains(q, case=False, regex=False) |
+                  v["merchant"].str.contains(q, case=False, regex=False)]
+        if cat != "All":
+            v = v[v["category"] == cat]
+        if only_low:
+            v = v[v["confidence"] < LOW_CONFIDENCE]
+        v = v.sort_values(["confidence", "date"]).head(500)
+        edited = st.data_editor(
+            v[["date", "description", "merchant", "amount", "direction", "category", "confidence", "label_source"]],
+            hide_index=True, width="stretch", height=430, key="editor",
+            disabled=["date", "description", "merchant", "amount", "direction", "confidence", "label_source"],
+            column_config={
+                "date": st.column_config.DateColumn("Date", format="DD MMM YYYY"),
+                "amount": st.column_config.NumberColumn("Amount", format="%.2f"),
+                "category": st.column_config.SelectboxColumn("Category ✏️", options=TAXONOMY, required=True),
+                "confidence": st.column_config.ProgressColumn("Confidence", min_value=0, max_value=1, format="%.2f"),
+                "label_source": "Label from"})
+        changed = edited[edited["category"] != v["category"]]
+        b1, b2, b3 = st.columns([1.3, 1, 1])
+        if b1.button(f"🧠 Teach {len(changed)} correction{'s' if len(changed) != 1 else ''}",
+                     disabled=changed.empty, type="primary", width="stretch"):
+            keys = t.loc[changed.index, "merchant_key"]
+            for k, c_ in zip(keys, changed["category"]):
+                state.store().add_correction(k, c_)
+            state.refresh()
+            st.toast(f"Learned {len(changed)} rule(s); every insight was recomputed.", icon="🧠")
+            st.rerun()
+        if b2.button("Reset my rules", width="stretch", disabled=not state.store().corrections()):
+            state.store().clear_corrections()
+            state.refresh()
+            st.rerun()
+        b3.download_button("⬇️ Export CSV", _safe_csv(t.drop(columns=["merchant_key"], errors="ignore")),
+                           "categorised_transactions.csv", "text/csv", width="stretch")
+        st.caption("A correction becomes a rule for that merchant, applied to past and future transactions.")
+    with tab2:
+        opts = t.drop_duplicates("description").sort_values("confidence").head(300)
+        pick = st.selectbox("Pick a transaction", opts.index,
+                            format_func=lambda i: f"{opts.at[i, 'description'][:70]}  ({opts.at[i, 'confidence']:.0%})")
+        r = t.loc[pick]
+        cls, table = explain(state.categoriser(), r["description"], r["direction"])
+        c1, c2 = st.columns([1, 1.4])
+        c1.markdown(f'<div class="card"><div class="eyebrow">Model says</div><h3 style="margin:.3rem 0">{esc(cls)}</h3>'
+                    f'<div class="muted">confidence {r["confidence"]:.0%} · runner-up {esc(r["alt_category"])} '
+                    f'({r["alt_confidence"]:.0%})</div><div class="mono" style="margin-top:12px">{esc(r["description"])}'
+                    f'</div></div>', unsafe_allow_html=True)
+        fig = px.bar(table.iloc[::-1], x="push", y="feature", orientation="h")
+        fig.update_traces(marker_color="#8B5CF6", marker_cornerradius=5)
+        fig.update_layout(title="Evidence that pushed it there (tf-idf × weight)")
+        c2.plotly_chart(style(fig, 330, legend=False), width="stretch")
+
+
+# ====================================================================== model lab
+def model_lab():
+    page_header("Model lab", "How the models were trained and evaluated. All numbers are regenerated by ml/*.py.",
+                "Evaluation")
+    cd = state.card()
+    fc = json.loads((ROOT / "models" / "forecaster_card.json").read_text())
+    tab1, tab2, tab3, tab4 = st.tabs(["Categoriser", "Forecaster", "Try the classifier", "SQL"])
+    with tab1:
+        r = cd["test_results"]
+        c = st.columns(4)
+        kpi(c[0], "Accuracy", f"{r['overall']['accuracy']:.1%}", f"n = {r['overall']['n']} hand-labelled", "good", 1)
+        kpi(c[1], "Macro F1", f"{r['overall']['macro_f1']:.3f}", "20 classes", "muted", 2)
+        kpi(c[2], "Unseen merchants", f"{r['unseen_merchants']['accuracy']:.1%}", "never in training data", "muted", 3)
+        kpi(c[3], "Calibration error", f"{r['calibration_ece']:.3f}", "ECE, lower is better", "good", 4)
+        ab = pd.DataFrame(cd["ablation_on_test"]).T.reset_index(names="setup")
+        ab["setup"] = ab["setup"].str.replace("_", " ")
+        fig = px.bar(ab, x="macro_f1", y="setup", orientation="h", text=ab["accuracy"].map(lambda v: f"acc {v:.1%}"))
+        fig.update_traces(marker_color=["#475569", "#6366F1", "#8B5CF6", "#EC4899"], marker_cornerradius=6,
+                          textposition="outside")
+        fig.update_layout(title="Ablation: what each step adds (macro F1 on the test set)", xaxis_range=[0, 1.05])
+        st.plotly_chart(style(fig, 300, legend=False), width="stretch")
+        left, right = st.columns([1.25, 1])
+        with left:
+            cmx = pd.read_csv(ROOT / "reports" / "confusion_matrix.csv", index_col=0)
+            norm = cmx.div(cmx.sum(1).replace(0, 1), axis=0)
+            fig = go.Figure(go.Heatmap(z=norm.values, x=cmx.columns, y=cmx.index, text=cmx.values,
+                                       colorscale=[[0, "#0E1022"], [.5, "#6D28D9"], [1, "#F472B6"]],
+                                       hovertemplate="true %{y}<br>pred %{x}<br>%{text} rows<extra></extra>",
+                                       showscale=False))
+            fig.update_layout(title="Confusion matrix (row-normalised)", yaxis_autorange="reversed")
+            fig.update_xaxes(tickangle=45, tickfont=dict(size=9))
+            fig.update_yaxes(tickfont=dict(size=9))
+            st.plotly_chart(style(fig, 560, legend=False), width="stretch")
+        with right:
+            pc = pd.DataFrame(cd["per_class"]).T.reset_index(names="category").sort_values("f1-score")
+            fig = px.bar(pc, x="f1-score", y="category", orientation="h", color="f1-score",
+                         color_continuous_scale=[[0, "#F87171"], [.6, "#FBBF24"], [1, "#34D399"]], range_color=[.5, 1])
+            fig.update_layout(title="F1 by category", coloraxis_showscale=False)
+            fig.update_traces(marker_cornerradius=4)
+            st.plotly_chart(style(fig, 560, legend=False), width="stretch")
+        st.markdown(
+            f"**Setup.** {cd['model']}. Trained on {cd['training_rows']:,} narrations "
+            f"({', '.join(f'{k}: {v:,}' for k, v in cd['training_sources'].items())}). Regularisation picked by "
+            f"3-fold merchant-grouped cross-validation (alpha = {cd['selected_alpha']}). Test set: {cd['test_set']}, "
+            "never used for training or model selection. Of the test rows, "
+            f"{r['real_statement_layout']['n']} follow a real bank's statement layout: "
+            f"{r['real_statement_layout']['accuracy']:.1%} correct.")
+        st.caption("Honest limits: unseen-merchant macro F1 is lower than seen-merchant F1, which is what the "
+                   "teach-the-model rules address. Training narrations are generated by their publishers; "
+                   "only the test set is hand-labelled.")
+    with tab2:
+        res = pd.DataFrame(fc["results"]).T.reset_index(names="method")
+        names = {"naive_last_month": "Naive (last month)", "seasonal_naive": "Seasonal naive",
+                 "moving_avg_3": "3-month average", "median_6": "6-month median", "ridge_global": "Ridge (global)",
+                 "hist_gbm_global": "Gradient boosting (ours)"}
+        res["method"] = res["method"].map(names)
+        res = res.sort_values("WAPE_%", ascending=False)
+        c = st.columns(4)
+        g = fc["results"]["hist_gbm_global"]
+        kpi(c[0], "WAPE", f"{g['WAPE_%']:.1f}%", "weighted abs. % error", "good", 1)
+        kpi(c[1], "Median APE", f"{g['median_APE_%']:.1f}%", "typical account", "muted", 2)
+        kpi(c[2], "MASE", f"{g['MASE']:.2f}", "vs in-sample naive", "muted", 3)
+        kpi(c[3], "80% interval coverage", f"{fc['interval_80_coverage']:.0%}", "target 80%", "muted", 4)
+        fig = px.bar(res, x="WAPE_%", y="method", orientation="h", text=res["WAPE_%"].map(lambda v: f"{v:.1f}%"))
+        fig.update_traces(marker_color=["#EC4899" if "ours" in m else "#475569" for m in res["method"]],
+                          marker_cornerradius=6, textposition="outside")
+        fig.update_layout(title=f"Backtest on {fc['test_rows']:,} real account-months (1998), lower is better")
+        st.plotly_chart(style(fig, 340, legend=False), width="stretch")
+        imp = pd.Series(fc["permutation_importance_wape_increase"]).sort_values()
+        fig = px.bar(x=imp.values, y=imp.index, orientation="h")
+        fig.update_traces(marker_color="#8B5CF6", marker_cornerradius=4)
+        fig.update_layout(title="Permutation importance (WAPE increase when a feature is shuffled)")
+        st.plotly_chart(style(fig, 360, legend=False), width="stretch")
+        bt = pd.read_csv(ROOT / "reports" / "forecast_backtest_sample.csv")
+        acc = st.selectbox("Inspect one real account's 1998 backtest", sorted(bt["account_id"].unique()))
+        b = bt[bt["account_id"] == acc]
+        fig = go.Figure()
+        fig.add_scatter(x=b["month"], y=b["high"], line=dict(width=0), showlegend=False, hoverinfo="skip")
+        fig.add_scatter(x=b["month"], y=b["low"], fill="tonexty", fillcolor="rgba(236,72,153,.18)",
+                        line=dict(width=0), name="80% interval")
+        fig.add_scatter(x=b["month"], y=b["actual"], name="Actual", line=dict(color="#8B5CF6", width=3))
+        fig.add_scatter(x=b["month"], y=b["forecast"], name="Forecast", line=dict(color="#EC4899", dash="dash"))
+        fig.add_scatter(x=b["month"], y=b["naive"], name="Naive", line=dict(color="#64748B", dash="dot"))
+        fig.update_layout(title=f"Account {acc}: one-month-ahead forecasts (CZK)")
+        st.plotly_chart(style(fig, 360), width="stretch")
+        st.caption(f"Data: {fc['data']}. {fc['accounts']:,} accounts, {fc['account_months']:,} account-months. "
+                   f"Trained on months up to 1997-12, tested on all of 1998. Interval coverage is "
+                   f"{fc['interval_80_coverage']:.0%} against a nominal 80%, slightly overconfident.")
+    with tab3:
+        c1, c2 = st.columns([2, 1])
+        txt = c1.text_input("Type any bank narration", "UPI/P2M/434177120943/CHAAYOS/UPI/HDFC BANK")
+        dr = c2.radio("Direction", ["debit", "credit"], horizontal=True)
+        if txt.strip():
+            model = state.categoriser()
+            from wdmmg.datasets import model_text
+            proba = model.predict_proba(model_text(pd.Series([dr]), pd.Series([txt[:300]])))[0]
+            top = pd.Series(proba, index=model.classes_).sort_values(ascending=False).head(5)
+            fig = px.bar(x=top.values[::-1], y=top.index[::-1], orientation="h",
+                         text=[f"{v:.0%}" for v in top.values[::-1]])
+            fig.update_traces(marker_color=[PALETTE.get(c, "#8B5CF6") for c in top.index[::-1]],
+                              marker_cornerradius=6, textposition="outside")
+            fig.update_layout(title="Top-5 class probabilities", xaxis_range=[0, 1.1])
+            st.plotly_chart(style(fig, 300, legend=False), width="stretch")
+            _, table = explain(model, txt[:300], dr)
+            st.dataframe(table, hide_index=True, width="stretch")
+    with tab4:
+        st.markdown("Every dashboard number comes from these queries, run against a per-session SQLite database "
+                    "(`sql/schema.sql`: statements, transactions, categories, corrections, and a `spend` view).")
+        a = state.analysis()
+        for name, sql in QUERIES.items():
+            with st.expander(f"⌁ {name}"):
+                st.code(sql, language="sql")
+                if a is not None:
+                    st.dataframe(a.insights[name].head(15), hide_index=True, width="stretch")
+
+
+# ====================================================================== data
+def data_page():
+    page_header("Data & privacy", "Where every dataset comes from, and what happens to your statement.", "Provenance")
+    st.markdown((ROOT / "DATA.md").read_text())

@@ -1,0 +1,218 @@
+narration,direction,category,merchant,channel,upi_type,bank_format,unseen_merchant
+UPI-SWIGGY-swiggy.upi@axisbank-UTIB0000100-433812094512-PAYMENT FROM PHONE,debit,Food & dining,Swiggy,UPI,P2M,hdfc,0
+TO TRANSFER-UPI/DR/433901227815/ZOMATO LTD/YESB/zomato.payu@ybl/Payment f--,debit,Food & dining,Zomato,UPI,P2M,sbi,0
+UPI/434012558731/Box8 order/box8.rzp@icici/ICICI Bank,debit,Food & dining,Box8,UPI,P2M,icici,1
+UPI/P2M/434177120943/CHAAYOS/UPI/HDFC BANK,debit,Food & dining,Chaayos,UPI,P2M,axis,1
+POS 459150XXXXXX3307 THIRD WAVE COFFEE BANGALORE,debit,Food & dining,Third Wave Coffee,CARD,,hdfc,1
+UPI/BLINKIT/434290016624/Groceries,debit,Groceries,Blinkit,UPI,P2M,kotak,0
+UPI-BIGBASKET-bigbasket@hdfcbank-HDFC0000001-434388501277-UPI,debit,Groceries,BigBasket,UPI,P2M,hdfc,0
+UPI/434455019832/Licious/licious.rzp@hdfcbank/HDFC BANK,debit,Groceries,Licious,UPI,P2M,icici,1
+TO TRANSFER-UPI/DR/434512998104/AMAZON PAY IN E COMMERC/YESB/amazonupi@apl/You are pay--,debit,Shopping,Amazon,UPI,P2M,sbi,0
+ECOM PUR-421653XXXXXX2219-FLIPKART INTERNET PVT LTD,debit,Shopping,Flipkart,CARD,,axis,0
+POS 524409XXXXXX8812 LENSKART SOLUTIONS BLR,debit,Shopping,Lenskart,CARD,,hdfc,1
+UPI/UBER INDIA/434788120036/Ride,debit,Travel & transport,Uber,UPI,P2M,kotak,0
+UPI/434811873390/Yulu ride/yulu.payu@hdfcbank/HDFC BANK,debit,Travel & transport,Yulu,UPI,P2M,icici,1
+TO TRANSFER-UPI/DR/434902117745/IRCTC/SBIN/irctc.upi@sbi/Ticket--,debit,Travel & transport,IRCTC,UPI,P2M,sbi,0
+UPI-BESCOM-bescom.billdesk@hdfcbank-HDFC0000001-435011228741-ELEC BILL,debit,Bills & utilities,BESCOM,UPI,P2M,hdfc,0
+UPI/DR/435122004918/ACT FIBERNET/ICIC/actfibernet@icici/Broadba,debit,Bills & utilities,ACT Fibernet,UPI,P2M,canara,1
+UPI/P2M/435230018865/TATA PLAY LTD/DTH recharge/ICICI BANK,debit,Bills & utilities,Tata Play,UPI,P2M,axis,1
+ME DC SI 524409XXXXXX8812 NETFLIX COM,debit,Entertainment & subscriptions,Netflix,CARD,,hdfc,0
+UPI/BOOKMYSHOW/435344710028/Movie tickets,debit,Entertainment & subscriptions,BookMyShow,UPI,P2M,kotak,0
+UPI/435478801126/Medicines/apollopharmacy@axisbank/Axis Bank,debit,Health,Apollo Pharmacy,UPI,P2M,icici,1
+TO TRANSFER-UPI/DR/435560092231/TATA 1MG/HDFC/tata1mg.payu@hdfcbank/Order--,debit,Health,Tata 1mg,UPI,P2M,sbi,0
+NACH DR GROWW INVEST TECH PVT LTD 6012345678,debit,Investments,Groww,NACH,,canara,0
+UPI/P2M/435701192286/KUVERA/MF purchase/YES BANK,debit,Investments,Kuvera,UPI,P2M,axis,1
+ACH D- BAJAJ FINANCE LTD-CITI00000000412345,debit,Loan EMI,Bajaj Finance,NACH,,hdfc,0
+ACH/KREDITBEE/ICIC7021000000123456,debit,Loan EMI,KreditBee,NACH,,icici,1
+DEBIT-ACHDr UTIB7012345678 NAVI FINSERV LTD,debit,Loan EMI,Navi,NACH,,sbi,1
+UPI/CRED CLUB/435812290071/CC bill,debit,Credit card payment,CRED,UPI,P2M,kotak,0
+IB BILLPAY DR-HDFCC0-552260XXXXXX4419,debit,Credit card payment,,OTHER,,hdfc,0
+UPI/435933018842/Nov rent/nobroker.rent@icici/ICICI Bank,debit,Rent,NoBroker,UPI,P2M,icici,0
+TO TRANSFER-UPI/DR/436011873006/RAMESH K/CNRB/rameshk1967@okaxis/RENT NOV--,debit,Rent,,UPI,P2P,sbi,0
+NACH-DR- LIC OF INDIA-ECS LICPREM 5521,debit,Insurance,LIC,NACH,,axis,0
+UPI/DR/436122930187/ACKO GENERAL INS/ICIC/acko.rzp@icici/Policy,debit,Insurance,Acko,UPI,P2M,canara,1
+NWD-459150XXXXXX3307-S1ANBG12-BANGALORE,debit,Cash withdrawal,,ATM,,hdfc,0
+ATM WDL-ATM CASH 4821 KORAMANGALA BANGALORE,debit,Cash withdrawal,,ATM,,sbi,0
+CHRG:ECS RTN 06-11-2026,debit,Bank charges & penalties,,INTERNAL,,icici,0
+ACH RTN CHRGS 251126 BAJAJ FINANCE,debit,Bank charges & penalties,Bajaj Finance,INTERNAL,,hdfc,0
+SMS CHARGES FOR QTR ENDED SEP26,debit,Bank charges & penalties,,INTERNAL,,sbi,0
+GST @18% ON CHGS,debit,Bank charges & penalties,,INTERNAL,,axis,0
+NEFT CR-CITI0000002-ACME ANALYTICS PVT LTD-SALARY NOV 2026-CITIN26330198765,credit,Salary,Acme Analytics,NEFT,,hdfc,1
+BY TRANSFER-NEFT*HDFC0000001*N332260012345*SAL NOV26 BRIGHTWAVE TECH--,credit,Salary,Brightwave Tech,NEFT,,sbi,1
+IMPS/P2A/433001882210/NOVAMIND LABS/SALARY,credit,Salary,Novamind Labs,IMPS,,kotak,1
+UPI/436233018874/Refund/amazonupi@apl/Yes Bank,credit,Refund & cashback,Amazon,UPI,P2M,icici,0
+UPI/REV/436301118827/SWIGGY/Reversal/AXIS BANK,credit,Refund & cashback,Swiggy,UPI,P2M,axis,0
+CREDIT INTEREST,credit,Interest & dividend,,INTERNAL,,sbi,0
+INT.PD:50100123456789:01-08-2026 TO 31-10-2026,credit,Interest & dividend,,INTERNAL,,hdfc,0
+ACH C- INFOSYS LTD DIV FIN26-0001234,credit,Interest & dividend,Infosys,NACH,,canara,1
+UPI/PRIYA NAIR/436401289965/dinner split,credit,Transfer in,,UPI,P2P,kotak,0
+IMPS/P2A/436511020334/ARJUN MENON/HDFC Bank,credit,Transfer in,,IMPS,,icici,0
+UPI-SNEHA RAO-sneharao92@oksbi-SBIN0012345-436622018740-NA,debit,Transfer out,,UPI,P2P,hdfc,0
+UPIOUT/618204417735/q512093847@ybl/Paid via /5814,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/618390022417/mybmtcdqr@ybl/Payment fo/4131,debit,Travel & transport,BMTC,UPI,P2M,federal,1
+TO ATM/5512/FBL-INDIRANAGAR\MAIN ROAD,debit,Cash withdrawal,,ATM,,federal,0
+TRF DR ADJ REF 88213,debit,Other,,OTHER,,canara,0
+UPIOUT/661304497042/airtelprepaidKerala@mair/4814,debit,Bills & utilities,Airtel,UPI,P2M,federal,0
+UPIOUT/616236223288/q726002761@ybl/Paid via /5814,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/635502717183/q450351455@ybl/Paid via /5814,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/619792671706/mybmtcdqr@axl/Payment fo/4131,debit,Travel & transport,BMTC,UPI,P2M,federal,1
+UPIOUT/614073272337/q188785749@ybl/Paid via /5812,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/612053886654/chgcleaning117@fbl/Paid /5399,debit,Shopping,,UPI,P2M,federal,0
+UPIOUT/634333451532/makemytripindiapvtltd-15/4722,debit,Travel & transport,MakeMyTrip,UPI,P2M,federal,0
+UPIOUT/612442812075/makemytrip.payu@axisbank/4112,debit,Travel & transport,MakeMyTrip,UPI,P2M,federal,0
+UPIOUT/668172211955/paytmqrsdth9i@ptys/Paid /5812,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/663584549442/q596734358@ybl/Paid via /5462,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/610473074701/q909610644@ybl/Paid via /7230,debit,Other,,UPI,P2M,federal,0
+UPIOUT/611001225420/q677892858@ybl/Paid via /7210,debit,Other,,UPI,P2M,federal,0
+NFT/Director of Tre/RBISH00483405986/RESERVE BA,credit,Other,,NEFT,,federal,0
+UPIOUT/615492955425/arun.thomas-1@axisb/Sen/0000,debit,Transfer out,,UPI,P2P,federal,0
+TO ATM/3459/FBL-JAYANAGAR\4TH BLOCK,debit,Cash withdrawal,,ATM,,federal,0
+UPIOUT/663285996231/paytm.sc3g14x@pty/Paid v/5812,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/615520376827/q34127789@ybl/Paid via S/5912,debit,Health,,UPI,P2M,federal,0
+UPI IN/663295018250/poweraccess.payupayments/0000,credit,Refund & cashback,,UPI,P2M,federal,0
+UPIOUT/612514542384/bookmyshow.rzp@hdfcbank//7922,debit,Entertainment & subscriptions,BookMyShow,UPI,P2M,federal,0
+UPI IN/990587336689/bhimcashback@hdfcbank/BH/0000,credit,Refund & cashback,BHIM,UPI,P2M,federal,1
+UPIOUT/667633167270/paytmqr72vaqi@ptys/Paid /7922,debit,Entertainment & subscriptions,,UPI,P2M,federal,0
+UPIOUT/665087274729/rahul.k13-3@okicici//0000,debit,Transfer out,,UPI,P2P,federal,0
+TO ECM/619629511183/ANTHROPIC* CLAUDE SUB\ANTHROP,debit,Entertainment & subscriptions,Anthropic,CARD,,federal,1
+TO INTL. ECM DCC/666192021207/ANTHROPIC* CLAUDE SU,debit,Bank charges & penalties,,CARD,,federal,0
+UPIOUT/630157870649/bhqr.2776302a@sib/Paid v/5814,debit,Food & dining,,UPI,P2M,federal,0
+TO ECM/614982091160/GOOGLE PLAY \GOOGLE,debit,Entertainment & subscriptions,Google Play,CARD,,federal,0
+UPIOUT/667108341996/saudibroast228mb@fbl/Pai/5814,debit,Food & dining,Saudi Broast,UPI,P2M,federal,1
+UPIOUT/619938422196/9664255372@okbizaxis/Pai/5814,debit,Food & dining,,UPI,P2M,federal,0
+UPIOUT/619551049350/bookmyshow.razorpay@hdfc/4722,debit,Entertainment & subscriptions,BookMyShow,UPI,P2M,federal,0
+UPI IN/002824531992/sreejith752@nyes/Paid/0000,credit,Transfer in,,UPI,P2P,federal,0
+UPI IN/667931498490/supermoney.payout@yespay/0000,credit,Refund & cashback,super.money,UPI,P2M,federal,1
+UPIOUT/616291064860/makemytrip5online@ybl/Pa/4722,debit,Travel & transport,MakeMyTrip,UPI,P2M,federal,0
+TO TRANSFER-UPI/DR/649095908814/NETFLIX ENTERTAINMENT/HDFC/netflix.payu@hdfcbank/Monthly--,debit,Entertainment & subscriptions,Netflix,UPI,P2M,sbi,0
+ME DC SI 416601XXXXXX0668 SPOTIFY INDIA,debit,Entertainment & subscriptions,Spotify,CARD,,hdfc,0
+UPI-JIOHOTSTAR-jiohotstar@axisbank-UTIB0000000-486397300301-SUBSCRIPTION,debit,Entertainment & subscriptions,JioHotstar,UPI,P2M,hdfc,0
+UPI/P2M/833195324450/PVR INOX LTD/Movie/AXIS BANK,debit,Entertainment & subscriptions,PVR INOX,UPI,P2M,axis,1
+PCD/437597XXXXXX6370/SONY PLAYSTATION NETWORK/MUMBAI,debit,Entertainment & subscriptions,PlayStation,CARD,,kotak,1
+UPI/532224122401/YouTube Premium/googleplay@axisbank/Axis Bank,debit,Entertainment & subscriptions,Google Play,UPI,P2M,icici,0
+UPI/DR/397293224635/DISTRICT BY ZOMATO/YESB/district.payu@ybl/Event,debit,Entertainment & subscriptions,District,UPI,P2M,canara,1
+UPI/AMAZON PRIME/367137969713/Prime membership,debit,Entertainment & subscriptions,Amazon,UPI,P2M,kotak,0
+UPI/P2M/113047979299/PHARMEASY/Medicine/YES BANK,debit,Health,PharmEasy,UPI,P2M,axis,0
+POS 459115XXXXXX5832 MEDPLUS HEALTH SERVICES BLR,debit,Health,MedPlus,CARD,,hdfc,1
+TO TRANSFER-UPI/DR/406532882167/APOLLO HOSPITALS ENT/ICIC/apollohospitals@icici/OPD--,debit,Health,Apollo Hospitals,UPI,P2M,sbi,1
+UPI/689365203381/Lab tests/healthians.rzp@icici/ICICI Bank,debit,Health,Healthians,UPI,P2M,icici,1
+UPI-PRACTO TECHNOLOGIES-practo@hdfcbank-HDFC0000001-352015668467-CONSULT,debit,Health,Practo,UPI,P2M,hdfc,0
+UPI/NETMEDS/036144288561/order,debit,Health,Netmeds,UPI,P2M,kotak,0
+UPI/DR/012052622057/SUNIL DENTAL CLINIC/CNRB/sunildental@okaxis/Treatment,debit,Health,Sunil Dental Clinic,UPI,P2M,canara,1
+POS 437577XXXXXX0122 MANIPAL HOSPITALS OLD AIRPORT RD,debit,Health,Manipal Hospitals,CARD,,axis,1
+ACH D- BSE LTD-SIP84182027,debit,Investments,BSE,NACH,,hdfc,1
+NACH DR ZERODHA BROKING LTD 3518275515,debit,Investments,Zerodha,NACH,,canara,0
+UPI/P2M/641768771614/GROWW/Mutual fund/YES BANK,debit,Investments,Groww,UPI,P2M,axis,0
+UPI/607856890764/SIP/indmoney@icici/ICICI Bank,debit,Investments,INDmoney,UPI,P2M,icici,1
+TO TRANSFER-INB PPF DEPOSIT--,debit,Investments,,INTERNAL,,sbi,0
+UPI/UPSTOX/372198358352/Add funds,debit,Investments,Upstox,UPI,P2M,kotak,1
+ACH D- HDFC MUTUAL FUND-HDFC7734779322,debit,Investments,HDFC Mutual Fund,NACH,,hdfc,1
+TO TRANSFER-UPI/DR/824746287256/PROTEAN EGOV NPS/HDFC/nps.protean@hdfcbank/NPS Tier--,debit,Investments,NPS,UPI,P2M,sbi,1
+NACH RTN CHARGES-TATA CAPITAL,debit,Bank charges & penalties,Tata Capital,INTERNAL,,icici,0
+CHRG: ACH DEBIT RETURN KREDITBEE,debit,Bank charges & penalties,KreditBee,INTERNAL,,axis,1
+INWARD ECS RETURN CHARGES,debit,Bank charges & penalties,,INTERNAL,,canara,0
+MANDATE RTN CHG GST INCL,debit,Bank charges & penalties,,INTERNAL,,kotak,0
+ECS/ACH RETURN CHARGES-BAJAJ FIN,debit,Bank charges & penalties,Bajaj Finance,INTERNAL,,hdfc,0
+ACH RTN CHGS NAVI FINSERV,debit,Bank charges & penalties,Navi,INTERNAL,,sbi,1
+ECS RETURN CHG-LIC OF INDIA,debit,Bank charges & penalties,LIC,INTERNAL,,canara,0
+ANNUAL DEBIT CARD FEE INCL GST,debit,Bank charges & penalties,,INTERNAL,,sbi,0
+MIN BAL CHARGES OCT26,debit,Bank charges & penalties,,INTERNAL,,icici,0
+CASH DEP SELF 5532,credit,Other,,OTHER,,sbi,0
+REV-ADJ 63903 DISPUTE,debit,Other,,OTHER,,axis,0
+CHQ DEP CLG 081867,credit,Other,,CHEQUE,,canara,0
+MISC CR 78812119,credit,Other,,OTHER,,kotak,0
+NEFT CR-ICIC0000104-ZYLOTECH SOLUTIONS PRIVATE LIMITED-NOV 2026 SALARY-ICICN5859774906,credit,Salary,Zylotech Solutions,NEFT,,hdfc,1
+BY TRANSFER-NEFT*UTIB0000553*AXN4698239202*SALARY OCT 2026 PERIDOT--,credit,Salary,Peridot,NEFT,,sbi,1
+NEFT/CITIN2603292910/SAL NOV26/KESTREL DATA LABS,credit,Salary,Kestrel Data Labs,NEFT,,icici,1
+NEFT-HSBCN2665949989-LUMEN CORP-SALARY,credit,Salary,Lumen Corp,NEFT,,axis,1
+IMPS/P2A/602557975670/QUILL ANALYTICS/SAL,credit,Salary,Quill Analytics,IMPS,,kotak,1
+NEFT CR-YESB0000001-STIPEND NOV-HELIX LABS,credit,Salary,Helix Labs,NEFT,,hdfc,1
+RTGS CR-KKBK0000958-TALLOW ENGINEERING LTD-SALARY,credit,Salary,Tallow Engineering,RTGS,,canara,1
+UPI/285907031302/Refund/flipkart.rzp@axisbank/Axis Bank,credit,Refund & cashback,Flipkart,UPI,P2M,icici,0
+UPI/CR/900666566472/PHONEPE CASHBACK/YESB/cashback@ybl/Reward,credit,Refund & cashback,PhonePe,UPI,P2M,canara,0
+REV-UPI-730099856899-ZOMATO,credit,Refund & cashback,Zomato,UPI,P2M,hdfc,0
+ECOM REF-459129XXXXXX5499-MYNTRA DESIGNS,credit,Refund & cashback,Myntra,CARD,,axis,0
+UPI/MAKEMYTRIP/148015824972/Refund cancellation,credit,Refund & cashback,MakeMyTrip,UPI,P2M,kotak,0
+BY TRANSFER-NEFT*SBIN0000691*IRCTC TKT REFUND--,credit,Refund & cashback,IRCTC,NEFT,,sbi,0
+UPI/051711172697/Cashback/cred.club@axisbank/Axis Bank,credit,Refund & cashback,CRED,UPI,P2M,icici,0
+SB INT CR 30-09-2026,credit,Interest & dividend,,INTERNAL,,kotak,0
+INTEREST CREDIT FD 806720,credit,Interest & dividend,,INTERNAL,,canara,0
+ACH C- TATA CONSULTANCY SERV DIV-44657511,credit,Interest & dividend,TCS,NACH,,hdfc,1
+NACH CR ITC LIMITED DIVIDEND FY26,credit,Interest & dividend,ITC,NACH,,icici,1
+CREDIT INTEREST CAPITALISED,credit,Interest & dividend,,INTERNAL,,sbi,0
+ACH/HDFC BANK LTD-DIV/9051682955,credit,Interest & dividend,HDFC Bank,NACH,,axis,0
+RD INT CR 873037,credit,Interest & dividend,,INTERNAL,,icici,0
+UPI/CR/032615457107/ROHIT S/HDFC/rohits.99@okhdfcbank/trip money,credit,Transfer in,,UPI,P2P,canara,0
+IMPS/P2A/151050013281/KAVYA R/Axis Bank,credit,Transfer in,,IMPS,,kotak,0
+NEFT CR-SBIN0004415-ANITA GEORGE-FAMILY,credit,Transfer in,,NEFT,,hdfc,0
+BY TRANSFER-UPI/CR/026660199711/DEEPAK J/UTIB/deepakj@okaxis/UPI--,credit,Transfer in,,UPI,P2P,sbi,0
+UPI-NIKHIL PATIL-nikhilp@ybl-YESB0YBLUPI-559290636090-PAYMENT,credit,Transfer in,,UPI,P2P,hdfc,0
+UPI/499122044075/Self transfer/myacct@okicici/ICICI Bank,credit,Transfer in,,UPI,P2P,icici,0
+ACH D- HDFC BANK LTD-LOAN61584356,debit,Loan EMI,HDFC Bank,NACH,,hdfc,0
+NACH DR TATA CAPITAL LTD 5963243393,debit,Loan EMI,Tata Capital,NACH,,canara,0
+EMI 12/24 LOAN A/C XXXX0596,debit,Loan EMI,,INTERNAL,,sbi,0
+ACH/MONEYVIEW/7056242817,debit,Loan EMI,Moneyview,NACH,,icici,1
+NACH-DR- IDFC FIRST BANK LTD-LOANEMI,debit,Loan EMI,IDFC First Bank,NACH,,axis,1
+UPI/BAJAJ FINANCE LTD/913111936531/EMI,debit,Loan EMI,Bajaj Finance,UPI,P2M,kotak,0
+TO TRANSFER-UPI/DR/685990303917/LAZYPAY/ICIC/lazypay.payu@icici/EMI repay--,debit,Loan EMI,LazyPay,UPI,P2M,sbi,1
+UPI/744353140701/CC payment/cred.club@axisbank/Axis Bank,debit,Credit card payment,CRED,UPI,P2M,icici,0
+BBPS-HDFC CREDIT CARD-5134557823,debit,Credit card payment,,OTHER,,axis,0
+NEFT DR-ICIC0000103-ICICI CREDIT CARD 416651XXXXXX9931,debit,Credit card payment,,NEFT,,hdfc,0
+CC PAYMENT 437516XXXXXX6936,debit,Credit card payment,,INTERNAL,,sbi,0
+UPI/P2M/437673879900/AXIS BANK CREDIT CARDS/Bill/AXIS BANK,debit,Credit card payment,,UPI,P2M,axis,0
+UPI/CRED/671741293100/Card bill,debit,Credit card payment,CRED,UPI,P2M,kotak,0
+UPI-ONECARD-onecard.billdesk@hdfcbank-HDFC0000001-175325892186-BILL,debit,Credit card payment,OneCard,UPI,P2M,hdfc,1
+TO TRANSFER-UPI/DR/272875921803/SBI CARDS/SBIN/sbicard.billpay@sbi/Payment--,debit,Credit card payment,SBI Card,UPI,P2M,sbi,1
+UPI/576726505834/Rent Dec/nobroker.rent@icici/ICICI Bank,debit,Rent,NoBroker,UPI,P2M,icici,0
+UPI/CRED RENT/090646676972/Rent,debit,Rent,CRED,UPI,P2M,kotak,0
+NEFT DR-SBIN0001234-PRAKASH HEGDE-HOUSE RENT,debit,Rent,,NEFT,,hdfc,0
+TO TRANSFER-UPI/DR/336564514835/LATHA M/UBIN/latham@okaxis/rent--,debit,Rent,,UPI,P2P,sbi,0
+IMPS/P2A/751898976836/GOPAL RAO/Canara Bank/Rent Nov,debit,Rent,,IMPS,,icici,0
+UPI/DR/012248424944/HOUSING.COM RENT/YESB/housing.rent@ybl/Rent,debit,Rent,Housing.com,UPI,P2M,canara,1
+UPI/P2M/693844065984/STANZA LIVING/Rent/HDFC BANK,debit,Rent,Stanza Living,UPI,P2M,axis,1
+UPI-ZOLO STAYS-zolo.rzp@icici-ICIC0DC0099-345507263880-PG RENT,debit,Rent,Zolo,UPI,P2M,hdfc,1
+ACH D- HDFC ERGO GEN INS-91944864,debit,Insurance,HDFC Ergo,NACH,,hdfc,1
+UPI/P2M/944272313588/POLICYBAZAAR/Premium/YES BANK,debit,Insurance,Policybazaar,UPI,P2M,axis,0
+NACH DR STAR HEALTH AND ALLIED INS 4035641939,debit,Insurance,Star Health,NACH,,canara,1
+UPI/042983062414/Premium/digit.insurance@icici/ICICI Bank,debit,Insurance,Digit,UPI,P2M,icici,1
+ECS DR LIC OF INDIA-991654012,debit,Insurance,LIC,NACH,,sbi,0
+UPI/ACKO/711912231339/Car insurance,debit,Insurance,Acko,UPI,P2M,kotak,1
+ME DC SI 652248XXXXXX5748 ICICI PRU LIFE,debit,Insurance,ICICI Prudential,CARD,,hdfc,1
+TO TRANSFER-UPI/DR/794705985560/TATA AIG GENERAL/HDFC/tataaig@hdfcbank/Motor--,debit,Insurance,Tata AIG,UPI,P2M,sbi,1
+UPI/P2M/644723645355/ZEPTO MARKETPLACE/Order/YES BANK,debit,Groceries,Zepto,UPI,P2M,axis,0
+POS 416612XXXXXX6657 DMART AVENUE SUPERMARTS BLR,debit,Groceries,DMart,CARD,,hdfc,0
+UPI/023810164638/Instamart/swiggy.instamart@icici/ICICI Bank,debit,Groceries,Instamart,UPI,P2M,icici,0
+UPI/COUNTRY DELIGHT/797190576296/Milk,debit,Groceries,Country Delight,UPI,P2M,kotak,1
+UPI/DR/564279432142/SRI LAKSHMI PROVISION STORES/CNRB/slprovision@okaxis/Groceries,debit,Groceries,Sri Lakshmi Provision Stores,UPI,P2M,canara,1
+UPI/P2M/053096284523/AJIO RELIANCE RETAIL/Order/HDFC BANK,debit,Shopping,Ajio,UPI,P2M,axis,0
+PCD/652259XXXXXX2611/DECATHLON SPORTS/BANGALORE,debit,Shopping,Decathlon,CARD,,kotak,1
+UPI/482655466992/Order/nykaa.rzp@icici/ICICI Bank,debit,Shopping,Nykaa,UPI,P2M,icici,0
+NEFT/SBIN6531741842/SPLIT BILL/ANJALI NAIR,credit,Transfer in,,NEFT,,icici,0
+UPI/P2M/388000333736/JIOMART/Order/YES BANK,debit,Groceries,JioMart,UPI,P2M,axis,0
+POS 437577XXXXXX7930 SPENCERS RETAIL BLR,debit,Groceries,Spencer's,CARD,,hdfc,1
+UPI/188248260541/Order/meesho.rzp@icici/ICICI Bank,debit,Shopping,Meesho,UPI,P2M,icici,0
+ECOM PUR-524425XXXXXX3484-CROMA INFINITI RETAIL,debit,Shopping,Croma,CARD,,axis,0
+UPI/IKEA INDIA/023132302041/Furniture,debit,Shopping,IKEA,UPI,P2M,kotak,1
+UPI-RAPIDO-rapido.rzp@icici-ICIC0DC0099-557610132383-RIDE,debit,Travel & transport,Rapido,UPI,P2M,hdfc,0
+POS 459144XXXXXX5738 INDIAN OIL PETROL PUMP KORAMANGALA,debit,Travel & transport,Indian Oil,CARD,,axis,1
+UPI/371695042988/Recharge/jio@axisbank/Axis Bank,debit,Bills & utilities,Jio,UPI,P2M,icici,0
+TO TRANSFER-UPI/DR/149031606431/BESCOM BILLDESK/HDFC/bescom@hdfcbank/Electricity--,debit,Bills & utilities,BESCOM,UPI,P2M,sbi,0
+UPI/P2M/553434567921/BHARAT GAS/LPG booking/HDFC BANK,debit,Bills & utilities,Bharat Gas,UPI,P2M,axis,1
+UPI/HATHWAY/481139791421/Broadband,debit,Bills & utilities,Hathway,UPI,P2M,kotak,1
+UPI/DR/045739294240/BWSSB/SBIN/bwssb.billdesk@sbi/Water,debit,Bills & utilities,BWSSB,UPI,P2M,canara,1
+ME DC SI 437524XXXXXX9412 VI PREPAID,debit,Bills & utilities,Vi,CARD,,hdfc,0
+ATW-416625XXXXXX7406-S1BW5807-BANGALORE,debit,Cash withdrawal,,ATM,,canara,0
+ATM/CASH WDL/S1CN8601/BANGALORE,debit,Cash withdrawal,,ATM,,icici,0
+ATM-WDL/063308/WHITEFIELD,debit,Cash withdrawal,,ATM,,axis,0
+CASH WDL 119130 HSR LAYOUT,debit,Cash withdrawal,,ATM,,kotak,0
+NWD-524489XXXXXX4878-SPCNH9462-MYSORE,debit,Cash withdrawal,,ATM,,hdfc,0
+ATM WDL-ATM CASH 0889 MARATHAHALLI BANGALORE,debit,Cash withdrawal,,ATM,,sbi,0
+UPI/051640631420/Payment/vinay.s@okaxis/Axis Bank,debit,Transfer out,,UPI,P2P,icici,0
+IMPS/P2A/409071224868/MEERA PILLAI/SBI/trip share,debit,Transfer out,,IMPS,,icici,0
+NEFT DR-UTIB0001567-KARTHIK R-SELF,debit,Transfer out,,NEFT,,hdfc,0
+TO TRANSFER-UPI/DR/337788869422/ASHOK KUMAR/KKBK/ashokk@okhdfcbank/UPI--,debit,Transfer out,,UPI,P2P,sbi,0
+UPI/P2A/901477637024/FATHIMA S/Gift/AXIS BANK,debit,Transfer out,,UPI,P2P,axis,0
+UPI/ARJUN DAS/587873572687/dinner,debit,Transfer out,,UPI,P2P,kotak,0
+UPI/DR/861163061136/SANTHOSH M/CNRB/santhoshm@ybl/NA,debit,Transfer out,,UPI,P2P,canara,0
+CHQ PAID-765377-MICR CLG,debit,Other,,CHEQUE,,hdfc,0
+SI ADJ DR 156473,debit,Other,,OTHER,,icici,0

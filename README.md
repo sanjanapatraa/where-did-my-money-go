@@ -1,78 +1,161 @@
 # 💸 Where Did My Money Go?
 
-**Upload your bank statement → find out you spent ₹5,000 on Zomato this month.**
+**Upload a bank statement → find out you spent ₹8,847 on BigBasket this month, what quietly renews every month,
+which payments look wrong, and what next month will cost.**
 
-A Streamlit app that reads a bank statement (CSV or PDF), categorises every transaction with a
-text classifier, runs all insights as SQL on SQLite, forecasts next month's spend, and gives you a
-"spending personality". It ships with a synthetic statement, so no real transactions are exposed.
+An end-to-end personal-finance intelligence app: NLP transaction categorisation, a relational SQL analytics
+layer, a forecaster trained on 4,500 real bank accounts, explainable anomaly detection, and a premium
+multi-page Streamlit interface with a human-in-the-loop teaching workflow.
 
-| Metric | Result | How it's measured |
+> Final-year B.Tech CSE project · Python · scikit-learn · SQLite · Streamlit · Plotly
+
+| Dashboard | Model lab |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Model lab](docs/screenshots/model-lab.png) |
+| ![Transactions](docs/screenshots/transactions.png) | ![Personality](docs/screenshots/personality.png) |
+
+---
+
+## Results (reproducible, from independent test sets)
+
+### Transaction categoriser: 20 classes, Indian bank narrations
+
+Evaluated on a **hand-labelled** test set of 217 narrations that is never used for training or model selection.
+
+| Setup (ablation) | Accuracy | Macro F1 |
 |---|---|---|
-| Categorisation accuracy | **99.5%** | held-out transactions (25% stratified split, 10 categories) |
-| Zero-shot accuracy on brand-new merchants | 29.2% | grouped CV: merchants in the test fold never seen in training |
-| Forecast MAPE | **11.4%** (naive baseline: 20.5%) | 6-month rolling-origin backtest on total monthly spend |
+| Majority class | 6.5% | 0.006 |
+| TF-IDF on raw text, UPI data only | 80.6% | 0.812 |
+| + engineered features (MCC codes, UPI handles, channel, direction) | 87.6% | 0.878 |
+| **+ two more public datasets (final model)** | **90.3%** | **0.903** |
 
-> Resume line: *Built an end-to-end spend analytics app (SQL window functions, TF-IDF + logistic regression
-> categoriser at 99.5% accuracy, ridge forecast at 11.4% MAPE vs 20.5% naive) deployed on Streamlit.*
+| Slice of the test set | n | Accuracy |
+|---|---|---|
+| Merchants seen in training | 147 | 96.6% |
+| Merchants **never** seen in training | 70 | 77.1% |
+| Rows in a real bank's statement layout | 35 | 88.6% |
+| Predictions with confidence ≥ 45% (94% of rows) | 204 | 93.6% |
 
-The 29% zero-shot number is the honest limit of a name-only classifier: "HALDIRAMS" says nothing about food
-unless you've seen it. That's why the app has a **Teach the model** button: fix a category in the table and it
-retrains on your corrections instantly.
+Calibration error (ECE) is 0.039, so the confidence shown in the app is meaningful. The regularisation
+strength was chosen by 3-fold **merchant-grouped** cross-validation (validation merchants never appear in
+training): macro F1 0.889 ± 0.016.
+
+### Spend forecaster: one month ahead, real bank accounts
+
+Trained on real Berka PKDD'99 transactions up to Dec 1997, tested on **every account-month of 1998**
+(50,735 forecasts across 4,297 accounts).
+
+| Method | WAPE | Median APE | sMAPE | MASE |
+|---|---|---|---|---|
+| Naive (last month) | 60.8% | 41.4% | 56.7% | 1.74 |
+| Seasonal naive (same month last year) | 59.1% | 38.6% | 57.4% | 1.76 |
+| 3-month moving average | 53.2% | 41.9% | 53.6% | 1.48 |
+| 6-month median | 47.9% | 34.7% | 49.1% | 1.33 |
+| Ridge regression (global) | 63.4% | 53.1% | 58.5% | 1.80 |
+| **Gradient boosting, global, absolute-error loss (ours)** | **42.1%** | **28.9%** | **43.3%** | **1.16** |
+
+That is **12% lower WAPE than the strongest baseline** and 31% lower than naive. Quantile models give an
+80% prediction interval with 76% empirical coverage, slightly overconfident, as reported in the app.
+Individual monthly spending is very noisy, so every method's MASE is above 1 against the in-sample naive
+scale; the comparison between methods is what matters.
+
+> Resume line: *Built a personal-finance analytics app: TF-IDF + logistic-regression categoriser
+> (90.3% accuracy / 0.90 macro-F1 on a hand-labelled test set), gradient-boosting spend forecaster trained
+> on 1M real bank transactions (WAPE 42% vs 48% best baseline), SQL window-function analytics, deployed on
+> Streamlit.*
+
+---
 
 ## Features
 
-- **Upload** CSV (HDFC/ICICI/SBI-style debit+credit columns, or signed amounts) or text-based PDF statements
-- **Auto-categorise** into Food & Dining, Groceries, Travel, Shopping, Subscriptions, Bills & Utilities,
-  Entertainment, Health, Rent, Transfers (credits become Income)
-- **Dashboard**: animated headline, KPI cards, category donut, month-over-month movers, stacked monthly trend
-  with 3-month moving average, spend burn-up vs last month, top merchants, weekday pattern
-- **Recurring charge detector** with yearly cost of every subscription
-- **Forecast** of next month's spend, overall and per category, with backtest chart
-- **Spending personality**: The Midnight Snacker, The Jet Setter, The Cart Champion, The Steady Saver…
-- **Teach the model**: edit categories in place, retrain, and every chart updates
-- **Under the hood** tab shows every SQL query and its output
+| Page | What it does |
+|---|---|
+| **Home** | Upload CSV/PDF or open a demo (real Berka account, or illustrative Indian UPI statement) |
+| **Dashboard** | Animated headline, KPI cards, category donut, month-over-month movers, stacked monthly trend with 3-month moving average, burn-up vs last month |
+| **Merchants & subscriptions** | Top merchants per month (DENSE_RANK), weekday polar chart, recurring-charge detector with yearly cost, Pareto chart, biggest payments (PERCENT_RANK) |
+| **Unusual activity** | Explainable anomaly detection: robust z-score outliers per category, duplicate charges, new big-ticket merchants |
+| **Forecast & what-if** | Next-month forecast with 80% interval, per-category split, savings simulator sliders |
+| **Personality** | Spending persona (The Midnight Snacker, The Cash Ghost, The Steady Saver…) with a chart showing exactly why |
+| **Transactions** | Search and filter, low-confidence review queue, **teach the model** (a correction becomes a merchant rule), per-prediction explanation of which tokens pushed the decision, safe CSV export |
+| **Model lab** | Metrics, ablation, confusion matrix, per-class F1, forecaster benchmark, permutation importance, account-level backtest explorer, live classifier playground, every SQL query with its result |
+| **Data & privacy** | Dataset provenance, licences, privacy and security notes |
 
-## How it works
+## Architecture
+
+```mermaid
+flowchart LR
+    U[CSV / PDF upload] --> P[parser.py<br/>validate · detect bank format · sanitise]
+    P --> C[categoriser.py<br/>textprep tokens → TF-IDF word+char → LogReg<br/>+ merchant consistency + user rules]
+    C --> S[(SQLite per session<br/>statements · transactions · categories · corrections · spend view)]
+    S --> Q[sql/insights.sql<br/>LAG · DENSE_RANK · running SUM · PERCENT_RANK]
+    C --> A[anomaly.py]
+    C --> F[forecast.py<br/>global HistGBM + quantiles]
+    Q & A & F --> UI[Streamlit UI<br/>9 pages · Plotly · custom design system]
+    D1[(3 public labelled datasets)] -. ml/train_categoriser.py .-> C
+    D2[(Berka: 1M real transactions)] -. ml/train_forecaster.py .-> F
+```
 
 ```
-statement.csv / .pdf
-   └─ wdmmg/parser.py        pandas + pdfplumber → date, description, amount, direction
-   └─ wdmmg/categoriser.py   clean() strips UPI refs/IFSC/cities → TF-IDF (word 1-2 + char 2-5) → LogisticRegression
-   └─ wdmmg/db.py            load into SQLite (sql/schema.sql)
-   └─ sql/insights.sql       LAG, DENSE_RANK, running SUM, moving AVG, PERCENT_RANK window queries
-   └─ wdmmg/forecast.py      per-category Ridge on trend, lag-1, 3-month mean, festive flag
-   └─ wdmmg/personality.py   category share thresholds → label
-   └─ app.py                 Streamlit + Plotly dashboard
+wdmmg/            core library (no Streamlit imports)
+  datasets.py     load + harmonise + validate the public datasets onto one 20-class taxonomy
+  textprep.py     feature engineering: MCC (ISO 18245) codes and groups, channel, UPI handle splitting
+  categoriser.py  model, merchant keys, merchant-level consistency, explanations
+  parser.py       CSV/PDF parsing with upload security checks
+  store.py        SQLite data layer (schema, ingestion, corrections, named queries)
+  forecast.py     scale-free features + global gradient-boosting forecaster
+  anomaly.py      explainable unusual-transaction checks
+  personality.py  persona rules
+  pipeline.py     service layer: upload → analysis
+sql/              schema.sql, insights.sql
+ml/               train_categoriser.py, train_forecaster.py (selection, ablation, metrics, model cards)
+ui/               theme.py (design system), state.py (session), pages.py
+models/           trained models + JSON model cards
+reports/          confusion matrix, test errors, forecast backtest sample
+data/raw          public datasets (MIT) · data/processed Berka monthly table · data/demo demo statements
+tests/            45 tests: data, features, parser security, model metrics, SQL, anomalies, forecast, every UI page
 ```
+
+## Data
+
+See [DATA.md](DATA.md) for sources, licences and how each was used. In short: three published, MIT-licensed
+labelled transaction datasets for training (65,589 rows after cleaning), an independent hand-labelled test set,
+and the real, anonymised Berka PKDD'99 bank dataset (1,056,320 transactions) for forecasting. No public dataset
+of *real labelled* Indian narrations exists (they are private), which is why the categoriser is judged only on
+the hand-labelled set.
+
+## Security & privacy
+
+* Uploads are processed in a private in-memory SQLite database per browser session. Nothing is written to disk.
+* File checks: 10 MB limit, content sniffing (PDF magic bytes vs extension), encoding detection, 50k-row cap,
+  control-character stripping, length limits.
+* Parameterised SQL everywhere (tested against an injection string), HTML escaping for every user string shown
+  in custom components, CSV export protected against spreadsheet formula injection.
 
 ## Run locally
 
 ```bash
 pip install -r requirements-dev.txt
-python scripts/make_data.py      # regenerate synthetic CSV + PDF and train the model
-python scripts/evaluate.py       # print accuracy + MAPE
-pytest -q
 streamlit run app.py
+pytest -q                                    # 45 tests
+
+# Reproduce the models and every number above
+git clone https://github.com/jlacko/berka-dataset /tmp/berka
+python scripts/build_demo_data.py /tmp/berka
+python ml/train_categoriser.py               # about 4 minutes
+python ml/train_forecaster.py                # about 30 seconds
 ```
 
-## Deploy on Streamlit Community Cloud (free)
+## Deploy (Streamlit Community Cloud, free)
 
-1. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
-2. **Create app** → *Deploy a public app from GitHub*.
-3. Repository `sanjanapatraa/where-did-my-money-go`, branch `main`, main file `app.py`.
-4. Optional: set a custom URL such as `where-did-my-money-go.streamlit.app`. Click **Deploy**.
+1. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub.
+2. **Create app** → repository `sanjanapatraa/where-did-my-money-go`, branch `main`, main file `app.py`.
+3. **Advanced settings** → Python **3.12**. No secrets needed.
+4. Pick a custom URL (for example `where-did-my-money-go.streamlit.app`) and click **Deploy**.
 
-No secrets or environment variables are needed. The model trains itself on first load (about 2 seconds).
+## Limitations
 
-## Using your own statement
-
-Export a CSV from net banking and upload it. Columns are detected by name (`Date`/`Txn Date`,
-`Narration`/`Description`/`Particulars`, `Withdrawal`/`Debit`, `Deposit`/`Credit`, or a single signed
-`Amount`). Dates are read day-first. Files are processed in memory and never stored.
-
-## Data
-
-`data/sample_statement.csv` is 24 months (Jan 2025 to Dec 2026) of synthetic transactions for a salaried
-professional in Bengaluru, generated by `wdmmg/synth.py` with ~180 real-world Indian merchant names, noisy
-UPI/POS/NEFT descriptions, weekend and festive-season effects, lifestyle creep and an appraisal. It has a
-`true_category` column used only for evaluation.
+* The categoriser's training narrations are generated by their publishers; real-world accuracy on unfamiliar
+  banks may be lower than the test set suggests. The review queue and merchant rules exist for that reason.
+* Merchants never seen in training reach 77% accuracy versus 97% for known ones.
+* Forecast intervals are slightly too narrow (76% coverage for a nominal 80%).
+* Scanned (image-only) PDFs are not supported.

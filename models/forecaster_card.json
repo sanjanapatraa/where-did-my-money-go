@@ -1,0 +1,80 @@
+{
+  "data": "Berka PKDD'99 Czech bank, monthly outflow (debits + withdrawals) per account, 1993-1998",
+  "accounts": 4500,
+  "account_months": 180557,
+  "train_rows": 101282,
+  "test_rows": 50735,
+  "test_period": "1998-01..1998-12",
+  "model": "HistGradientBoostingRegressor (absolute-error loss) on scale-free lag features, global across accounts",
+  "features": [
+    "lag1",
+    "lag2",
+    "lag3",
+    "lag6",
+    "lag12",
+    "mean3",
+    "mean6",
+    "std6",
+    "min6",
+    "max6",
+    "trend6",
+    "target_month",
+    "n_hist"
+  ],
+  "results": {
+    "naive_last_month": {
+      "WAPE_%": 60.81,
+      "median_APE_%": 41.41,
+      "sMAPE_%": 56.7,
+      "MASE": 1.736
+    },
+    "seasonal_naive": {
+      "WAPE_%": 59.13,
+      "median_APE_%": 38.55,
+      "sMAPE_%": 57.36,
+      "MASE": 1.76
+    },
+    "moving_avg_3": {
+      "WAPE_%": 53.22,
+      "median_APE_%": 41.92,
+      "sMAPE_%": 53.61,
+      "MASE": 1.476
+    },
+    "median_6": {
+      "WAPE_%": 47.94,
+      "median_APE_%": 34.66,
+      "sMAPE_%": 49.11,
+      "MASE": 1.331
+    },
+    "ridge_global": {
+      "WAPE_%": 63.44,
+      "median_APE_%": 53.1,
+      "sMAPE_%": 58.46,
+      "MASE": 1.796
+    },
+    "hist_gbm_global": {
+      "WAPE_%": 42.06,
+      "median_APE_%": 28.9,
+      "sMAPE_%": 43.26,
+      "MASE": 1.16
+    }
+  },
+  "interval_80_coverage": 0.76,
+  "permutation_importance_wape_increase": {
+    "target_month": 5.86,
+    "lag12": 2.14,
+    "lag1": 0.91,
+    "trend6": 0.37,
+    "std6": 0.25,
+    "max6": 0.23,
+    "n_hist": 0.21,
+    "lag2": 0.2,
+    "min6": 0.19,
+    "lag6": 0.15,
+    "mean3": 0.09,
+    "lag3": 0.06,
+    "mean6": 0.02
+  },
+  "sklearn_version": "1.10.0",
+  "train_seconds": 24.9
+}

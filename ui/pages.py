@@ -474,10 +474,10 @@ def model_lab():
         ab = pd.DataFrame(cd["ablation_on_test"]).T.reset_index(names="setup")
         ab["setup"] = ab["setup"].str.replace("_", " ")
         fig = px.bar(ab, x="macro_f1", y="setup", orientation="h", text=ab["accuracy"].map(lambda v: f"acc {v:.1%}"))
-        fig.update_traces(marker_color=["#475569", "#6366F1", "#8B5CF6", "#EC4899"], marker_cornerradius=6,
-                          textposition="outside")
-        fig.update_layout(title="Ablation: what each step adds (macro F1 on the test set)", xaxis_range=[0, 1.05])
-        st.plotly_chart(style(fig, 300, legend=False), width="stretch")
+        ramp = ["#475569", "#6366F1", "#7C3AED", "#A855F7", "#EC4899"]
+        fig.update_traces(marker_color=ramp[-len(ab):], marker_cornerradius=6, textposition="outside")
+        fig.update_layout(title="Ablation: what each step adds (macro F1 on the test set)", xaxis_range=[0, 1.08])
+        st.plotly_chart(style(fig, 340, legend=False), width="stretch")
         left, right = st.columns([1.25, 1])
         with left:
             cmx = pd.read_csv(ROOT / "reports" / "confusion_matrix.csv", index_col=0)
@@ -500,7 +500,8 @@ def model_lab():
         st.markdown(
             f"**Setup.** {cd['model']}. Trained on {cd['training_rows']:,} narrations "
             f"({', '.join(f'{k}: {v:,}' for k, v in cd['training_sources'].items())}). Regularisation picked by "
-            f"3-fold merchant-grouped cross-validation (alpha = {cd['selected_alpha']}). Test set: {cd['test_set']}, "
+            f"3-fold merchant-grouped cross-validation (alpha = {cd['selected_alpha']}, LR weight = "
+            f"{cd.get('selected_lr_weight', 1.0)}). Test set: {cd['test_set']}, "
             "never used for training or model selection. Of the test rows, "
             f"{r['real_statement_layout']['n']} follow a real bank's statement layout: "
             f"{r['real_statement_layout']['accuracy']:.1%} correct.")

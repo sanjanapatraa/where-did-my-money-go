@@ -104,9 +104,10 @@ def test_parser_sanitises_control_characters():
 # ------------------------------------------------------------------ categoriser
 def test_model_card_meets_reported_metrics():
     card = json.loads((ROOT / "models" / "categoriser_card.json").read_text())
-    assert card["test_results"]["overall"]["accuracy"] >= 0.88
-    assert card["ablation_on_test"]["engineered_features_all_data (final)"]["macro_f1"] > \
-        card["ablation_on_test"]["tfidf_raw_text_upi_only"]["macro_f1"]
+    assert card["test_results"]["overall"]["accuracy"] >= 0.90
+    ab = card["ablation_on_test"]
+    assert ab["lr_plus_naive_bayes_soft_vote (final)"]["macro_f1"] > ab["engineered_features_all_data_lr_only"][
+        "macro_f1"] > ab["tfidf_raw_text_upi_only"]["macro_f1"]
 
 
 def test_model_reproduces_card_accuracy(model):

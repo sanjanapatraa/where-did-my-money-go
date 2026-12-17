@@ -12,7 +12,9 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.linear_model import LogisticRegression
+from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import FeatureUnion, Pipeline
 
 from .datasets import model_text
@@ -24,7 +26,38 @@ CARD_PATH = MODEL_DIR / "categoriser_card.json"
 LOW_CONFIDENCE = 0.45
 
 
-def build_pipeline(alpha: float = 0.3, char_features: int = 100_000, prep=normalise) -> Pipeline:
+class SoftVote(BaseEstimator, ClassifierMixin):
+    """Weighted soft vote of logistic regression and complement naive Bayes on the same tf-idf features.
+
+    LR is the stronger, well-calibrated model; CNB generalises better to unseen merchants. `weight` is the
+    LR share and is chosen by merchant-grouped cross-validation (ml/train_categoriser.py).
+    """
+
+    def __init__(self, alpha: float = 0.3, nb_alpha: float = 0.1, weight: float = 0.7):
+        self.alpha, self.nb_alpha, self.weight = alpha, nb_alpha, weight
+
+    def fit(self, X, y):
+        self.lr_ = LogisticRegression(alpha=self.alpha, max_iter=3000).fit(X, y)
+        self.nb_ = ComplementNB(alpha=self.nb_alpha).fit(X, y) if self.weight < 1 else None
+        self.classes_ = self.lr_.classes_
+        return self
+
+    def predict_proba(self, X):
+        p = self.lr_.predict_proba(X)
+        if self.nb_ is not None:
+            p = self.weight * p + (1 - self.weight) * self.nb_.predict_proba(X)
+        return p
+
+    def predict(self, X):
+        return self.classes_[self.predict_proba(X).argmax(1)]
+
+    @property
+    def coef_(self):  # used for explanations (the LR component)
+        return self.lr_.coef_
+
+
+def build_pipeline(alpha: float = 0.3, char_features: int = 100_000, prep=normalise, weight: float = 0.7,
+                   nb_alpha: float = 0.1) -> Pipeline:
     token = r"\S+"
     features = FeatureUnion([
         ("word", TfidfVectorizer(preprocessor=prep, token_pattern=token, ngram_range=(1, 2),
@@ -32,7 +65,7 @@ def build_pipeline(alpha: float = 0.3, char_features: int = 100_000, prep=normal
         ("char", TfidfVectorizer(preprocessor=prep, analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True,
                                  min_df=2, max_features=char_features, dtype=np.float32)),
     ])
-    return Pipeline([("features", features), ("clf", LogisticRegression(alpha=alpha, max_iter=3000))])
+    return Pipeline([("features", features), ("clf", SoftVote(alpha=alpha, nb_alpha=nb_alpha, weight=weight))])
 
 
 def load_model() -> Pipeline:
@@ -117,7 +150,7 @@ def categorise(df: pd.DataFrame, model: Pipeline, corrections: dict[str, str] | 
 def explain(model: Pipeline, description: str, direction: str, top: int = 8) -> tuple[str, pd.DataFrame]:
     """Tokens that pushed this narration towards its predicted class: tf-idf value x class coefficient."""
     feats: FeatureUnion = model.named_steps["features"]
-    clf: LogisticRegression = model.named_steps["clf"]
+    clf: SoftVote = model.named_steps["clf"]
     x = feats.transform(model_text(pd.Series([direction]), pd.Series([description]))).tocsr()
     k = int(np.argmax(clf.predict_proba(x)[0]))
     names = []

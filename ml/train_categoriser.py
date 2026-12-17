@@ -30,6 +30,7 @@ from wdmmg.datasets import (TAXONOMY, load_sumeet, load_upi, load_us, model_text
                             training_corpus, validate)
 
 ALPHAS = [0.1, 0.3, 1.0]
+WEIGHTS = [0.8, 0.7, 0.6, 0.5]
 
 
 def raw_prep(text: str) -> str:
@@ -62,23 +63,37 @@ def main():
     X_test = model_text(test["direction"], test["narration"])
     print(f"corpus {len(corpus):,} rows ({corpus['source'].value_counts().to_dict()}), test {len(test)} rows")
 
-    # 1. model selection (merchant-grouped CV, test set untouched)
+    # 1. model selection (merchant-grouped CV, test set untouched). Stage A: LR regularisation (LR only).
+    #    Stage B: soft-vote weight between LR and complement naive Bayes at the chosen alpha.
     groups = upi["merchant"].fillna(upi["narration"].str[:12])
-    cv = {}
-    for a in ALPHAS:
+    folds = list(GroupKFold(n_splits=3).split(upi, groups=groups))
+
+    def grouped_cv(**kw) -> dict:
         accs, f1s = [], []
-        for tri, vai in GroupKFold(n_splits=3).split(upi, groups=groups):
+        for tri, vai in folds:
             tr = pd.concat([upi.iloc[tri], extra])
             va = upi.iloc[vai]
-            m = build_pipeline(alpha=a).fit(model_text(tr["direction"], tr["narration"]), tr["category"])
+            m = build_pipeline(**kw).fit(model_text(tr["direction"], tr["narration"]), tr["category"])
             p = m.predict(model_text(va["direction"], va["narration"]))
             accs.append(accuracy_score(va["category"], p))
             f1s.append(f1_score(va["category"], p, average="macro"))
-        cv[a] = {"accuracy": round(float(np.mean(accs)), 4), "macro_f1": round(float(np.mean(f1s)), 4),
-                 "macro_f1_std": round(float(np.std(f1s)), 4)}
-        print(f"alpha={a}: grouped-CV {cv[a]}")
-    best = max(cv, key=lambda a: cv[a]["macro_f1"])
-    print(f"selected alpha={best}")
+        return {"accuracy": round(float(np.mean(accs)), 4), "macro_f1": round(float(np.mean(f1s)), 4),
+                "macro_f1_std": round(float(np.std(f1s)), 4)}
+
+    cv = {}
+    for a in ALPHAS:
+        cv[f"lr alpha={a}"] = grouped_cv(alpha=a, weight=1.0)
+        print(f"alpha={a}: {cv[f'lr alpha={a}']}")
+    best = max(ALPHAS, key=lambda a: cv[f"lr alpha={a}"]["macro_f1"])
+    best_w = 1.0
+    for w in WEIGHTS:
+        cv[f"vote alpha={best} w_lr={w}"] = grouped_cv(alpha=best, weight=w)
+        print(f"w_lr={w}: {cv[f'vote alpha={best} w_lr={w}']}")
+        if cv[f"vote alpha={best} w_lr={w}"]["macro_f1"] > cv[f"lr alpha={best}"]["macro_f1"] and \
+                (best_w == 1.0 or cv[f"vote alpha={best} w_lr={w}"]["macro_f1"] >
+                 cv[f"vote alpha={best} w_lr={best_w}"]["macro_f1"]):
+            best_w = w
+    print(f"selected alpha={best}, LR weight={best_w}")
 
     # 2. ablation on the test set
     ablation = {}
@@ -86,17 +101,20 @@ def main():
     ablation["majority_class"] = scores(test["category"], np.full(len(test), majority))
     upi_only = validate(load_upi("train"))
     Xu = model_text(upi_only["direction"], upi_only["narration"])
-    m = build_pipeline(alpha=best, prep=raw_prep).fit(Xu, upi_only["category"])
+    m = build_pipeline(alpha=best, prep=raw_prep, weight=1.0).fit(Xu, upi_only["category"])
     ablation["tfidf_raw_text_upi_only"] = scores(test["category"], m.predict(X_test))
-    m = build_pipeline(alpha=best).fit(Xu, upi_only["category"])
+    m = build_pipeline(alpha=best, weight=1.0).fit(Xu, upi_only["category"])
     ablation["engineered_features_upi_only"] = scores(test["category"], m.predict(X_test))
+    X_all = model_text(corpus["direction"], corpus["narration"])
+    m = build_pipeline(alpha=best, weight=1.0).fit(X_all, corpus["category"])
+    ablation["engineered_features_all_data_lr_only"] = scores(test["category"], m.predict(X_test))
 
     # 3. final model
-    final = build_pipeline(alpha=best).fit(model_text(corpus["direction"], corpus["narration"]), corpus["category"])
+    final = build_pipeline(alpha=best, weight=best_w).fit(X_all, corpus["category"])
     proba = final.predict_proba(X_test)
     pred = final.classes_[proba.argmax(1)]
     conf = proba.max(1)
-    ablation["engineered_features_all_data (final)"] = scores(test["category"], pred)
+    ablation["lr_plus_naive_bayes_soft_vote (final)"] = scores(test["category"], pred)
     for k, v in ablation.items():
         print(f"  {k:40s} {v}")
 
@@ -129,8 +147,9 @@ def main():
     MODEL_PATH.parent.mkdir(exist_ok=True)
     joblib.dump(final, MODEL_PATH, compress=3)
     card = {
-        "model": "TF-IDF (engineered word uni/bi-grams + char 2-5-grams) -> multinomial logistic regression",
-        "selected_alpha": best, "cv_selection": {str(k): v for k, v in cv.items()},
+        "model": "TF-IDF (engineered word uni/bi-grams + char 2-5-grams) -> soft vote of multinomial logistic "
+                 f"regression ({best_w:.0%}) and complement naive Bayes ({1 - best_w:.0%})",
+        "selected_alpha": best, "selected_lr_weight": best_w, "cv_selection": cv,
         "training_rows": int(len(corpus)), "training_sources": corpus["source"].value_counts().to_dict(),
         "test_set": "rc-mathew/upi-transaction-narrations-synthetic test.csv (hand-labelled, 217 rows)",
         "ablation_on_test": ablation, "test_results": results, "per_class": per_class,

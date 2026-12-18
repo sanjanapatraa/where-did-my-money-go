@@ -89,7 +89,7 @@ def read_csv(file) -> pd.DataFrame:
 
 LINE_RE = re.compile(
     r"^(?P<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2} \w{3} \d{2,4})\s+"
-    r"(?P<desc>.+?)\s+(?P<a1>[\d,]+\.\d{2})(?:\s+(?P<a2>[\d,]+\.\d{2}))?(?:\s+(?P<a3>[\d,]+\.\d{2}))?\s*$"
+    r"(?P<desc>.+?)\s+(?P<a1>[\d,]+\.\d{1,2})(?:\s+(?P<a2>[\d,]+\.\d{1,2}))?(?:\s+(?P<a3>[\d,]+\.\d{1,2}))?\s*$"
 )
 
 
@@ -129,6 +129,15 @@ def read_pdf(file) -> pd.DataFrame:
         except ValueError:
             pass
 
+    # Column order for "debit credit balance" layouts, read from the header line if there is one.
+    head = next((ln.lower() for ln in lines if re.search(r"debit|withdrawal|credit|deposit", ln, re.I)
+                 and not LINE_RE.match(ln.strip())), "")
+    def _at(words):
+        hits = [m.start() for w in words for m in [re.search(rf"\b{w}", head)] if m]
+        return min(hits) if hits else -1
+    d_at, c_at = _at(("debit", "withdrawal", "dr\\b")), _at(("credit", "deposit", "cr\\b"))
+    credit_first = 0 <= c_at < d_at
+
     rows, prev_balance = [], None
     for ln in lines:
         m = LINE_RE.match(ln.strip())
@@ -136,7 +145,14 @@ def read_pdf(file) -> pd.DataFrame:
             continue
         nums = [float(x.replace(",", "")) for x in (m["a1"], m["a2"], m["a3"]) if x]
         amount, balance = nums[0], nums[-1] if len(nums) > 1 else None
-        if balance is not None and prev_balance is not None and abs(prev_balance + amount - balance) < 0.011:
+        column_dir = None
+        if len(nums) == 3 and (nums[0] == 0) != (nums[1] == 0):  # separate debit and credit columns
+            first = "credit" if credit_first else "debit"
+            column_dir = first if nums[0] else ("debit" if first == "credit" else "credit")
+            amount = nums[0] or nums[1]
+        if column_dir:
+            direction = column_dir
+        elif balance is not None and prev_balance is not None and abs(prev_balance + amount - balance) < 0.011:
             direction = "credit"
         elif balance is not None and prev_balance is not None and abs(prev_balance - amount - balance) < 0.011:
             direction = "debit"

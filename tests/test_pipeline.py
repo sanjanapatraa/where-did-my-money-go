@@ -228,3 +228,19 @@ def test_pdf_statement_round_trip(tmp_path):
     assert len(out) == 60
     truth = np.where(rows["Withdrawal Amt"].notna(), "debit", "credit")
     assert (out["direction"].to_numpy()[1:] == truth[1:]).mean() > 0.95  # first row has no previous balance
+
+
+@pytest.mark.parametrize("credit_first", [False, True])
+def test_pdf_separate_debit_credit_columns(tmp_path, credit_first):
+    """Borderless PDF with Debit / Credit / Balance columns (found live: rows were dropped or misread)."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table
+    df = pd.read_csv(DEMO_IN).head(120).fillna(0.0)
+    cols = ["date", "description", "credit", "debit", "balance"] if credit_first else list(df.columns)
+    df = df[cols]
+    path = tmp_path / "cols.pdf"
+    SimpleDocTemplate(str(path), pagesize=A4).build([Table([cols] + df.astype(str).values.tolist())])
+    out = read_statement(path.read_bytes(), "cols.pdf")
+    assert len(out) == 120
+    assert (out["direction"].to_numpy() == np.where(df["debit"] > 0, "debit", "credit")).all()
+    assert np.allclose(out["amount"].to_numpy(), (df["debit"] + df["credit"]).to_numpy())

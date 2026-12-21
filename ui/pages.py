@@ -10,10 +10,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from wdmmg.categoriser import LOW_CONFIDENCE, explain
-from wdmmg.datasets import SPEND, TAXONOMY
+from wdmmg.datasets import INFLOW, SPEND, TAXONOMY
 from wdmmg.store import QUERIES
 
-from . import state
+from . import scenes, state
 from .theme import PALETTE, esc, kpi, money, page_header, section, style, countup_hero
 
 ROOT = state.ROOT
@@ -84,16 +84,12 @@ def home():
                 st.switch_page(st.session_state["pages"]["dashboard"])
             st.write("")
 
-    section("How it works")
-    cols = st.columns(4)
-    steps = [("Parse", "Bank-format detection for CSV & PDF, with validation and sanitising."),
-             ("Understand", "TF-IDF + logistic regression over engineered tokens (UPI handles, MCC codes)."),
-             ("Query", "SQLite with window functions: LAG, DENSE_RANK, running sums, PERCENT_RANK."),
-             ("Predict", "Gradient boosting trained on 4,500 real accounts, with 80% prediction intervals.")]
-    for i, (c, (t, s)) in enumerate(zip(cols, steps), 1):
-        c.markdown(f'<div class="card d{i}"><div class="step"><div class="n">{i}</div><div><b>{t}</b>'
-                   f'<div class="muted" style="font-size:.88rem;margin-top:4px">{s}</div></div></div></div>',
-                   unsafe_allow_html=True)
+    section("How it works", "pick a step to watch it run on the loaded statement")
+    a, cd = state.analysis(), state.card()
+    if a is not None and cd:
+        fc_card = json.loads((ROOT / "models" / "forecaster_card.json").read_text())
+        data = scenes.demo_data(a, state.categoriser(), lambda v: money(v, state.currency()), cd, fc_card, len(QUERIES))
+        st.iframe(scenes.build(data), height="content")
 
     cd = state.card()
     if cd:
@@ -107,6 +103,166 @@ def home():
             (v["WAPE_%"] for k, v in fc["results"].items() if k != "hist_gbm_global"))
         kpi(c[2], "Forecast error (WAPE)", f"{gb['WAPE_%']:.1f}%", f"best baseline {best:.1f}%", "good", 3)
         kpi(c[3], "Training data", f"{cd['training_rows']:,}", "labelled narrations, 3 public sources", "muted", 4)
+
+
+
+def _interactive(a, m, cur, row, mc) -> None:
+    """The dashboard's interactive layer: money flow, a zoomable breakdown, a drill-down and a calendar."""
+    t = a.txns.assign(month=a.txns["date"].dt.strftime("%Y-%m"))
+    tm_ = t[t["month"] == m]
+    spend_t = tm_[(tm_["direction"] == "debit") & tm_["category"].isin(SPEND)]
+
+    # ---- money flow (Sankey): where this month's income went
+    inflow = tm_[(tm_["direction"] == "credit") & tm_["category"].isin(INFLOW)].groupby("category")["amount"].sum()
+    out = spend_t.groupby("category")["amount"].sum().sort_values(ascending=False)
+    if len(out) > 8:
+        out = pd.concat([out.head(8), pd.Series({"Other spend": out.iloc[8:].sum()})])
+    moved = float(row["moved_out"])
+    total_in = float(inflow.sum())
+    saved = max(0.0, total_in - float(out.sum()) - moved)
+    if total_in > 0 and not out.empty:
+        section("Money flow", "where this month's income went · hover any stream")
+        src_names = list(inflow.index)
+        mid = len(src_names)
+        sinks = list(out.index) + (["Moved, not spent"] if moved > 0 else []) + (["Saved"] if saved > 0 else [])
+        labels = src_names + ["This month"] + sinks
+        vals_sink = list(out.values) + ([moved] if moved > 0 else []) + ([saved] if saved > 0 else [])
+        colors = [PALETTE.get(n, "#34D399") for n in src_names] + ["#8B5CF6"] + \
+                 [PALETTE.get(n, "#94A3B8") for n in out.index] + (["#22D3EE"] if moved > 0 else []) + \
+                 (["#34D399"] if saved > 0 else [])
+
+        def rgba(h, al=.35):
+            h = h.lstrip("#")
+            return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{al})"
+        fig = go.Figure(go.Sankey(
+            arrangement="snap", valueformat=",.0f",
+            node=dict(label=labels, color=colors, pad=18, thickness=16, line=dict(width=0),
+                      hovertemplate="<b>%{label}</b><br>%{value:,.0f}<extra></extra>"),
+            link=dict(source=list(range(mid)) + [mid] * len(sinks),
+                      target=[mid] * mid + list(range(mid + 1, mid + 1 + len(sinks))),
+                      value=list(inflow.values) + vals_sink,
+                      color=[rgba(c) for c in colors[:mid]] + [rgba(c) for c in colors[mid + 1:]],
+                      hovertemplate="%{source.label} → %{target.label}<br><b>%{value:,.0f}</b><extra></extra>")))
+        st.plotly_chart(style(fig, 420, legend=False), width="stretch")
+
+    left, right = st.columns([1, 1], gap="medium")
+    # ---- zoomable sunburst: category -> merchant
+    with left:
+        if not spend_t.empty:
+            g = spend_t.groupby(["category", "merchant"], as_index=False)["amount"].sum()
+            g["rank"] = g.groupby("category")["amount"].rank(ascending=False, method="first")
+            g.loc[g["rank"] > 6, "merchant"] = "Others"
+            g = g.groupby(["category", "merchant"], as_index=False)["amount"].sum()
+            fig = px.sunburst(g, path=["category", "merchant"], values="amount", color="category",
+                              color_discrete_map=PALETTE, maxdepth=2)
+            fig.update_traces(insidetextorientation="radial", marker=dict(line=dict(color="#0A0B16", width=2)),
+                              hovertemplate="<b>%{label}</b><br>%{value:,.0f} · %{percentParent:.0%} of %{parent}<extra></extra>")
+            fig.update_layout(title="Click a slice to zoom in")
+            st.plotly_chart(style(fig, 460, legend=False), width="stretch")
+
+    # ---- drill-down into one category (click a bar above, or pick here)
+    with right:
+        cats = [c for c in out.index if c in SPEND] or SPEND
+        cur_cat = st.session_state.get("drill_cat")
+        if cur_cat not in cats:
+            cur_cat = cats[0]
+        pick = st.pills("Drill into", cats, default=cur_cat, key=f"pill_{m}_{cur_cat}", label_visibility="collapsed")
+        cat = pick or cur_cat
+        st.session_state["drill_cat"] = cat
+        d = spend_t[spend_t["category"] == cat]
+        prev_m = str(pd.Period(m) - 1)
+        prev_total = t[(t["month"] == prev_m) & (t["category"] == cat) & (t["direction"] == "debit")]["amount"].sum()
+        col = PALETTE.get(cat, "#8B5CF6")
+        delta = (d["amount"].sum() - prev_total) / prev_total * 100 if prev_total else None
+        st.markdown(
+            f'<div class="card drill" style="--c:{col}"><div class="eyebrow" style="color:{col}">Drill-down</div>'
+            f'<h3 style="margin:.2rem 0 .6rem">{esc(cat)}</h3><div class="drill-grid">'
+            f'<div><div class="label">Spent</div><div class="v">{esc(money(d["amount"].sum(), cur))}</div></div>'
+            f'<div><div class="label">Payments</div><div class="v">{len(d)}</div></div>'
+            f'<div><div class="label">Average</div><div class="v">{esc(money(d["amount"].mean() if len(d) else 0, cur))}</div></div>'
+            f'<div><div class="label">vs last month</div><div class="v {"up" if (delta or 0) > 0 else "down"}">'
+            f'{"–" if delta is None else f"{delta:+.0f}%"}</div></div></div></div>', unsafe_allow_html=True)
+        if not d.empty:
+            dm = d.groupby("merchant")["amount"].agg(["sum", "count"]).sort_values("sum").tail(6)
+            fig = go.Figure(go.Bar(x=dm["sum"], y=dm.index, orientation="h", marker=dict(color=col, cornerradius=6),
+                                   text=[money(v, cur) for v in dm["sum"]], textposition="outside",
+                                   customdata=dm["count"], hovertemplate="%{y}: %{text} · %{customdata} payments<extra></extra>"))
+            fig.update_layout(title=f"Who got your {cat.lower()} money", bargap=.35)
+            style(fig, 110 + 42 * len(dm), legend=False)
+            fig.update_xaxes(visible=False, range=[0, dm["sum"].max() * 1.35])
+            st.plotly_chart(fig, width="stretch")
+
+    # ---- spending calendar: click a day to see what happened
+    if not spend_t.empty:
+        section("Spending calendar", "every day of the month · click a day to see its payments")
+        days = pd.date_range(pd.Period(m).start_time, pd.Period(m).end_time.normalize(), freq="D")
+        daily = spend_t.groupby(spend_t["date"].dt.normalize())["amount"].sum().reindex(days, fill_value=0)
+        first_wd = days[0].weekday()
+        week = [(i + first_wd) // 7 for i in range(len(days))]
+        mx = max(daily.max(), 1)
+        fig = go.Figure(go.Scatter(
+            x=[dd.weekday() for dd in days], y=week, mode="markers+text", text=[str(dd.day) for dd in days],
+            customdata=np.column_stack([[dd.strftime("%Y-%m-%d") for dd in days], [money(v, cur) for v in daily.values]]),
+            textfont=dict(size=12, color="rgba(255,255,255,.9)"),
+            marker=dict(symbol="square", size=54, color=np.sqrt(daily.values), cmin=0, cmax=np.sqrt(mx),
+                        colorscale=[[0, "#1A1838"], [.3, "#4C1D95"], [.65, "#DB2777"], [1, "#FBBF24"]],
+                        line=dict(color="rgba(255,255,255,.08)", width=1), showscale=False),
+            selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=.55)),
+            hovertemplate="%{customdata[0]}<br><b>%{customdata[1]}</b> spent<extra></extra>"))
+        fig.update_xaxes(tickvals=list(range(7)), ticktext=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+                         side="top", showgrid=False, range=[-.6, 6.6])
+        fig.update_yaxes(visible=False, autorange="reversed", range=[max(week) + .6, -.6])
+        fig.update_layout(clickmode="event+select", dragmode=False)
+        style(fig, 90 + 68 * (max(week) + 1), legend=False)
+        fig.update_layout(margin=dict(l=8, r=8, t=30, b=8))
+        ev = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key=f"cal_{m}")
+        pts = (ev or {}).get("selection", {}).get("points", []) if ev else []
+        if pts:
+            cdat = pts[0].get("customdata")
+            day = pd.Timestamp(cdat[0] if isinstance(cdat, (list, tuple)) else days[pts[0]["point_index"]])
+            dd = tm_[tm_["date"].dt.normalize() == day][["description", "merchant", "category", "amount", "direction"]]
+            st.markdown(f'<div class="section">{esc(day.strftime("%A %d %B"))}<small>{len(dd)} transactions</small></div>',
+                        unsafe_allow_html=True)
+            st.dataframe(dd, hide_index=True, width="stretch",
+                         column_config={"amount": st.column_config.NumberColumn("Amount", format="%.2f"),
+                                        "description": "Narration", "merchant": "Merchant", "category": "Category",
+                                        "direction": "Direction"})
+
+    # ---- play the year: animated race of cumulative spend by category
+    cm_all = a.insights["category_mom"]
+    months = sorted(cm_all["month"].unique())[-12:]
+    if len(months) >= 3:
+        section("Play your year", "press ▶ to watch the categories race month by month")
+        cum = (cm_all[cm_all["month"].isin(months)].pivot_table(index="month", columns="category", values="spend",
+                                                                aggfunc="sum").fillna(0).cumsum())
+        top_cats = cum.iloc[-1].sort_values(ascending=False).head(8).index.tolist()
+        frames = []
+        for mm in months:
+            v = cum.loc[mm, top_cats].sort_values()
+            frames.append(go.Frame(name=mm, data=[go.Bar(
+                x=v.values, y=v.index, orientation="h", marker=dict(color=[PALETTE.get(c, "#8B5CF6") for c in v.index],
+                                                                    cornerradius=6),
+                text=[money(x, cur) for x in v.values], textposition="outside")],
+                layout=go.Layout(title=f"Running total · {_month_label(mm)}")))
+        fig = go.Figure(data=frames[0].data, frames=frames)
+        fig.update_layout(
+            title=f"Running total · {_month_label(months[0])}",
+            updatemenus=[dict(type="buttons", direction="left", x=0, y=-0.08, xanchor="left", showactive=False,
+                              bgcolor="#2B2160", bordercolor="#8B5CF6", font=dict(color="#F1F5F9"),
+                              buttons=[dict(label="▶ Play", method="animate",
+                                            args=[None, dict(frame=dict(duration=700, redraw=True), fromcurrent=True,
+                                                             transition=dict(duration=500, easing="cubic-in-out"))]),
+                                       dict(label="❚❚", method="animate",
+                                            args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")])])],
+            sliders=[dict(active=0, x=0.15, len=0.85, y=-0.04, pad=dict(t=10), currentvalue=dict(visible=False),
+                          font=dict(color="#94A3B8", size=10), bgcolor="#2B2160", activebgcolor="#EC4899",
+                          steps=[dict(label=_month_label(mm)[:3] + " " + mm[2:4], method="animate",
+                                      args=[[mm], dict(mode="immediate", frame=dict(duration=300, redraw=True),
+                                                       transition=dict(duration=300))]) for mm in months])])
+        style(fig, 470, legend=False)
+        fig.update_xaxes(visible=False, range=[0, cum.iloc[-1][top_cats].max() * 1.3])
+        fig.update_layout(margin=dict(l=8, r=8, t=48, b=70))
+        st.plotly_chart(fig, width="stretch")
 
 
 # ====================================================================== dashboard
@@ -175,8 +331,15 @@ def dashboard():
             style(fig, 430, legend=False)
             pad = mv["delta"].abs().max() * 0.45
             fig.update_xaxes(visible=False, range=[min(0, mv["delta"].min()) - pad, max(0, mv["delta"].max()) + pad])
-            fig.update_layout(margin=dict(l=8, r=8, t=48, b=8))
-            st.plotly_chart(fig, width="stretch")
+            fig.update_layout(margin=dict(l=8, r=8, t=48, b=8), clickmode="event+select")
+            ev = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key=f"movers_{m}")
+            pts = (ev or {}).get("selection", {}).get("points", []) if ev else []
+            clicked = pts[0].get("y") if pts else None
+            if clicked in SPEND and st.session_state.get("_movers_click") != clicked:
+                st.session_state["drill_cat"] = clicked  # a new click on a bar opens that category below
+            st.session_state["_movers_click"] = clicked
+
+    _interactive(a, m, cur, row, mc)
 
     fig = px.bar(cm, x="month", y="spend", color="category", color_discrete_map=PALETTE,
                  category_orders={"category": TAXONOMY})

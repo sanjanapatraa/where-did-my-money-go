@@ -77,6 +77,11 @@ div[data-testid="stFileUploader"] section:hover { background:rgba(139,92,246,.1)
 .stButton>button, .stDownloadButton>button { border-radius:12px; font-weight:650; transition:transform .15s ease, box-shadow .2s ease; }
 .stButton>button:hover, .stDownloadButton>button:hover { transform:translateY(-1px); box-shadow:0 8px 24px -10px rgba(139,92,246,.7); }
 [data-testid="stMetricValue"] { font-weight:800; }
+.drill { border-color:color-mix(in srgb, var(--c) 45%, transparent); }
+.drill-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.drill-grid .label { color:var(--muted); font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; font-weight:600; }
+.drill-grid .v { font-size:1.2rem; font-weight:800; margin-top:2px; }
+@media (max-width:640px) { .drill-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 footer { visibility:hidden; }
 </style>
 """

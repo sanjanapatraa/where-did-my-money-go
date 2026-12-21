@@ -42,8 +42,16 @@ body::after { content:""; position:fixed; inset:-50%; z-index:2; pointer-events:
   background:linear-gradient(90deg,#8B5CF6,#EC4899,#FBBF24); box-shadow:0 0 12px rgba(236,72,153,.7); pointer-events:none; }
 #fx-curtain { position:fixed; inset:0; z-index:999; pointer-events:none; display:grid; place-items:center;
   background:radial-gradient(circle at 50% 50%,#1B1240 0%,#07070D 70%); clip-path:circle(0% at var(--cx,50%) var(--cy,50%)); }
-#fx-curtain .mark { font:800 64px/1 'Plus Jakarta Sans',sans-serif; letter-spacing:-.05em; opacity:0;
+#fx-curtain .mark { display:flex; flex-direction:column; align-items:center; gap:14px; opacity:0; }
+#fx-curtain .mark b { font:800 54px/1 'Plus Jakarta Sans',sans-serif; letter-spacing:-.05em;
   background:linear-gradient(92deg,#C4B5FD,#F9A8D4,#FDE68A); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+#fx-curtain .mark code { display:inline-block; overflow:hidden; white-space:nowrap; max-width:0; border-right:2px solid #45D6A0;
+  color:#45D6A0; font:500 15px/1.4 'JetBrains Mono',monospace; }
+#fx-curtain .scan { position:absolute; left:0; right:0; top:0; height:2px; background:#45D6A0; box-shadow:0 0 16px #45D6A0; opacity:0; }
+#fx-curtain.play .mark code { animation:typeIn .45s steps(30) .3s forwards; }
+#fx-curtain.play .scan { animation:scanDown .9s ease-in-out .15s forwards; }
+@keyframes typeIn { to { max-width:34ch; } }
+@keyframes scanDown { 0% { top:0; opacity:1; } 100% { top:100%; opacity:0; } }
 #fx-curtain.play { animation:curtain .95s cubic-bezier(.7,0,.2,1) forwards; }
 #fx-curtain.play .mark { animation:mark .95s ease forwards; }
 @keyframes curtain { 0%{clip-path:circle(0% at var(--cx) var(--cy))} 42%{clip-path:circle(150% at var(--cx) var(--cy))}
@@ -313,8 +321,10 @@ FX_JS = r"""
   };
 
   /* ---------- page transition: a circular curtain that opens from where you clicked ---------- */
-  const curtain = mk('div', 'fx-curtain'), markEl = D.createElement('div');
-  markEl.className = 'mark'; markEl.textContent = '₹ where did it go?'; curtain.appendChild(markEl);
+  const curtain = mk('div', 'fx-curtain'), markEl = D.createElement('div'), scanEl = D.createElement('div');
+  const big = D.createElement('b'), cmd = D.createElement('code');
+  big.textContent = '₹ where did it go?'; markEl.className = 'mark'; scanEl.className = 'scan';
+  markEl.append(big, cmd); curtain.append(scanEl, markEl);
   let path = location.pathname, lastClick = [W.innerWidth / 2, W.innerHeight / 2];
   D.addEventListener('pointerdown', e => { lastClick = [e.clientX, e.clientY]; }, true);
   let lastPlay = -1e9;
@@ -322,6 +332,8 @@ FX_JS = r"""
     const now = performance.now(); fresh = now;
     if (reduce || now - lastPlay < 1200) return;
     lastPlay = now;
+    const page = location.pathname.split('/').filter(Boolean).pop() || 'home';
+    cmd.textContent = '> wdmmg open --page ' + page.replace(/[^a-z-]/gi, '');
     curtain.style.setProperty('--cx', `${lastClick[0]}px`); curtain.style.setProperty('--cy', `${lastClick[1]}px`);
     curtain.classList.remove('play'); void curtain.offsetWidth; curtain.classList.add('play');
   }

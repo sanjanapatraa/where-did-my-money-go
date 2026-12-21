@@ -128,6 +128,15 @@ rotating neon border, magnetic buttons, a glowing scroll-progress bar and a conf
 personality is revealed. Touch screens get a lighter version, the OS "reduce motion" setting turns all movement
 off, and without JavaScript every element simply stays visible.
 
+The Home page has an animated "how it works" showcase (`ui/scenes.py`): four SVG scenes (read, understand, query,
+predict) that boot with a typed terminal line and a scan sweep, then build piece by piece from the numbers of the
+statement you loaded, including a live prediction from the trained categoriser. Play them one at a time, run all four
+at once, or replay. Page changes type a matching `wdmmg open --page …` line on the transition curtain.
+
+The dashboard is interactive: a money-flow (Sankey) diagram from income to categories and savings, a sunburst you
+click to zoom from category into merchants, bars you click to drill into a category, a spending calendar where
+clicking a day lists that day's payments, and a "Play your year" race that animates running totals month by month.
+
 ## Architecture
 
 ```mermaid

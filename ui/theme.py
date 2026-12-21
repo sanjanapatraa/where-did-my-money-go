@@ -145,6 +145,7 @@ def countup_hero(prefix: str, amount: float, currency: str, merchant: str, suffi
       .g{{background:linear-gradient(92deg,#FDE68A,#F9A8D4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
          font-variant-numeric:tabular-nums}}
       .m{{color:#FBBF24}} .s{{position:relative;color:#94A3B8;margin-top:8px;font-size:15px;font-weight:500}}
+      @media (max-width:520px){{.h{{padding:18px 20px}} .t{{font-size:22px}} .s{{font-size:13px;margin-top:6px}}}}
       @keyframes in{{to{{opacity:1;transform:none}}}} @keyframes sp{{to{{transform:rotate(360deg)}}}}
     </style>
     <script>

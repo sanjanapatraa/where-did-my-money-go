@@ -1,7 +1,21 @@
+<div align="center">
+
 # 💸 Where Did My Money Go?
 
 **Upload a bank statement → find out you spent ₹8,847 on BigBasket this month, what quietly renews every month,
 which payments look wrong, and what next month will cost.**
+
+[![Open the live app](https://img.shields.io/badge/▶_Open_the_live_app-7C5CFF?style=for-the-badge)](https://where-did-my-money-go-n6dby79yx8cugmvkmc8ww6.streamlit.app)
+
+![CI](https://github.com/sanjanapatraa/where-did-my-money-go/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.68-FF4B4B?logo=streamlit&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.10-F7931E?logo=scikitlearn&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-window_functions-003B57?logo=sqlite&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-47_passing-34D399)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+</div>
 
 An end-to-end personal-finance intelligence app: NLP transaction categorisation, a relational SQL analytics
 layer, a forecaster trained on 4,500 real bank accounts, explainable anomaly detection, and a premium
@@ -9,10 +23,29 @@ multi-page Streamlit interface with a human-in-the-loop teaching workflow.
 
 > Final-year B.Tech CSE project · Python · scikit-learn · SQLite · Streamlit · Plotly
 
-| Dashboard | Model lab |
+### At a glance
+
+| | |
 |---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Model lab](docs/screenshots/model-lab.png) |
-| ![Transactions](docs/screenshots/transactions.png) | ![Personality](docs/screenshots/personality.png) |
+| 🧠 **91.2%** accuracy | 20-class categoriser on a hand-labelled test set it never trained on (80% on merchants it has never seen) |
+| 📈 **12% better** | next-month forecast error than the strongest baseline, tested on 50,735 real account-months |
+| 🗄️ **8 SQL insights** | window functions (LAG, DENSE_RANK, PERCENT_RANK, running SUM) over a per-session SQLite database |
+| 🔒 **Private by design** | statements stay in the browser session's memory; nothing is stored |
+| ✅ **47 tests** | data, parser security, model metrics, SQL, anomalies, forecast and every UI page, run on every push |
+
+### Screenshots
+
+| Dashboard | Merchants & subscriptions |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Merchants](docs/screenshots/merchants.png) |
+| **Forecast & what-if** | **Unusual activity** |
+| ![Forecast](docs/screenshots/forecast.png) | ![Unusual activity](docs/screenshots/alerts.png) |
+| **Spending personality** | **Transactions: review & teach** |
+| ![Personality](docs/screenshots/personality.png) | ![Transactions](docs/screenshots/transactions.png) |
+| **Model lab** | **Home** |
+| ![Model lab](docs/screenshots/model-lab.png) | ![Home](docs/screenshots/home.png) |
+
+<p align="center"><img src="docs/screenshots/phone.png" width="260" alt="The dashboard on a phone"><br><sub>Works on phones too.</sub></p>
 
 ---
 
@@ -88,7 +121,7 @@ scale; the comparison between methods is what matters.
 ```mermaid
 flowchart LR
     U[CSV / PDF upload] --> P[parser.py<br/>validate · detect bank format · sanitise]
-    P --> C[categoriser.py<br/>textprep tokens → TF-IDF word+char → LogReg<br/>+ merchant consistency + user rules]
+    P --> C[categoriser.py<br/>textprep tokens → TF-IDF word+char →<br/>LogReg + naive Bayes soft vote<br/>+ merchant consistency + user rules]
     C --> S[(SQLite per session<br/>statements · transactions · categories · corrections · spend view)]
     S --> Q[sql/insights.sql<br/>LAG · DENSE_RANK · running SUM · PERCENT_RANK]
     C --> A[anomaly.py]
@@ -115,7 +148,7 @@ ui/               theme.py (design system), state.py (session), pages.py
 models/           trained models + JSON model cards
 reports/          confusion matrix, test errors, forecast backtest sample
 data/raw          public datasets (MIT) · data/processed Berka monthly table · data/demo demo statements
-tests/            45 tests: data, features, parser security, model metrics, SQL, anomalies, forecast, every UI page
+tests/            47 tests: data, features, parser security, model metrics, SQL, anomalies, forecast, every UI page
 ```
 
 ## Data
@@ -139,7 +172,7 @@ the hand-labelled set.
 ```bash
 pip install -r requirements-dev.txt
 streamlit run app.py
-pytest -q                                    # 45 tests
+pytest -q                                    # 47 tests
 
 # Reproduce the models and every number above
 git clone https://github.com/jlacko/berka-dataset /tmp/berka
@@ -149,6 +182,8 @@ python ml/train_forecaster.py                # about 30 seconds
 ```
 
 ## Deploy (Streamlit Community Cloud, free)
+
+Live at **[where-did-my-money-go-n6dby79yx8cugmvkmc8ww6.streamlit.app](https://where-did-my-money-go-n6dby79yx8cugmvkmc8ww6.streamlit.app)**. To deploy your own copy:
 
 1. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub.
 2. **Create app** → repository `sanjanapatraa/where-did-my-money-go`, branch `main`, main file `app.py`.

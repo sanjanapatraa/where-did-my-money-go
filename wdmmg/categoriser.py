@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 
 import joblib
+import re
+
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -84,6 +86,8 @@ STOP = {"upi", "upiout", "in", "pos", "to", "dr", "cr", "paid", "via", "payment"
         "cardno", "rzp", "payu", "razorpay", "hdfcbank", "icicibank", "axisbank", "transfer", "p", "m", "fo",
         "pai", "sen", "na", "bil", "onl", "pcd", "ecom", "pur", "d", "the", "of", "and", "for", "online",
         "order", "store", "app", "payments", "services", "limited", "llp", "inc", "co"}
+# IFSC bank prefixes that trail UPI narrations: hidden from display names only, so merchant keys stay stable
+BANK_CODES = {"icic", "hdfc", "sbin", "pytm", "barb", "punb", "cnrb", "ubin", "idib", "ioba", "indb", "fdrl", "idfb"}
 
 
 CITIES = {"bangalore", "bengaluru", "blr", "mumbai", "delhi", "new", "pune", "hyderabad", "chennai", "kolkata",
@@ -109,7 +113,10 @@ def merchant_key(description: str) -> str:
 
 
 def display_merchant(description: str) -> str:
-    return " ".join(_words(description)[:3]).upper()[:32] or "UNKNOWN"
+    words = [w for w in _words(description) if w not in BANK_CODES]
+    if not words:  # e.g. "H AND M*APP": every token was filtered, so fall back to the letters themselves
+        words = re.findall(r"[A-Za-z][A-Za-z&]*", re.sub(r"\d+", " ", description))[:3]
+    return " ".join(words[:3]).upper()[:32] or "UNKNOWN"
 
 
 def categorise(df: pd.DataFrame, model: Pipeline, corrections: dict[str, str] | None = None,
@@ -155,8 +162,10 @@ def explain(model: Pipeline, description: str, direction: str, top: int = 8) -> 
     k = int(np.argmax(clf.predict_proba(x)[0]))
     names = []
     for nm, t in feats.transformer_list:
-        prefix = "token" if nm == "word" else "chars"
-        names.extend(f"{prefix}: {n}" for n in t.get_feature_names_out())
+        if nm == "word":
+            names.extend(f"word: {n}" for n in t.get_feature_names_out())
+        else:  # make the word boundaries inside character n-grams visible
+            names.extend(f"chars: “{n.replace(' ', '␣')}”" for n in t.get_feature_names_out())
     names = np.asarray(names)
     contrib = x.multiply(clf.coef_[k]).tocsr()
     order = np.argsort(-contrib.data)[:top]

@@ -72,7 +72,7 @@ def home():
                         f'<h4 style="margin:.6rem 0 .2rem">{esc(d["title"])}</h4>'
                         f'<div class="muted" style="font-size:.92rem">{esc(d["desc"])}</div></div>',
                         unsafe_allow_html=True)
-            if st.button(f"Open {d['title'].lower()}", key=f"demo_{key}", width="stretch"):
+            if st.button(f"Open the {d['badge'].lower()} demo →", key=f"demo_{key}", width="stretch"):
                 state.load_demo(key)
                 st.switch_page(st.session_state["pages"]["dashboard"])
             st.write("")
@@ -219,7 +219,9 @@ def merchants():
         fig.update_layout(title="Your spending week (all months)", polar=dict(
             bgcolor="rgba(0,0,0,0)", radialaxis=dict(showticklabels=False, gridcolor="rgba(255,255,255,.08)"),
             angularaxis=dict(gridcolor="rgba(255,255,255,.08)", direction="clockwise")))
-        st.plotly_chart(style(fig, 470, legend=False), width="stretch")
+        style(fig, 470, legend=False)
+        fig.update_layout(margin=dict(l=50, r=50, t=60, b=40))
+        st.plotly_chart(fig, width="stretch")
 
     rec = a.insights["recurring"]
     section("Recurring charges", "same merchant, 3+ months, stable amount (detected in SQL)")
@@ -276,7 +278,7 @@ def alerts():
     fig.add_scatter(x=an["date"], y=an["amount"], mode="markers", name="Flagged",
                     marker=dict(size=13, color="#F87171", line=dict(color="white", width=1.5), symbol="diamond"),
                     text=an["merchant"] + "<br>" + an["reason"], hovertemplate="%{text}<br>%{y:,.0f}<extra></extra>")
-    fig.update_yaxes(type="log", title="amount (log scale)")
+    fig.update_yaxes(type="log", title="amount (log scale)", dtick=1, tickformat="~s", minor=dict(showgrid=False))
     fig.update_layout(title="Every payment, with the unusual ones highlighted")
     st.plotly_chart(style(fig, 420), width="stretch")
 
@@ -325,7 +327,7 @@ def forecast():
     cols = st.columns(3)
     cuts = {}
     for i, cname in enumerate(cats):
-        cuts[cname] = cols[i % 3].slider(f"{cname} · {money(by[cname], cur)}/mo", 0, 60, 0, 5, format="-%d%%",
+        cuts[cname] = cols[i % 3].slider(f"Cut {cname} · {money(by[cname], cur)}/mo", 0, 60, 0, 5, format="%d%%",
                                          key=f"cut_{cname}")
     monthly_save = sum(by[k] * v / 100 for k, v in cuts.items())
     months = np.arange(1, 13)
@@ -422,6 +424,7 @@ def transactions():
                 "amount": st.column_config.NumberColumn("Amount", format="%.2f"),
                 "category": st.column_config.SelectboxColumn("Category ✏️", options=TAXONOMY, required=True),
                 "confidence": st.column_config.ProgressColumn("Confidence", min_value=0, max_value=1, format="%.2f"),
+                "description": "Narration", "merchant": "Merchant", "direction": "Direction",
                 "label_source": "Label from"})
         changed = edited[edited["category"] != v["category"]]
         b1, b2, b3 = st.columns([1.3, 1, 1])
@@ -472,7 +475,12 @@ def model_lab():
         kpi(c[2], "Unseen merchants", f"{r['unseen_merchants']['accuracy']:.1%}", "never in training data", "muted", 3)
         kpi(c[3], "Calibration error", f"{r['calibration_ece']:.3f}", "ECE, lower is better", "good", 4)
         ab = pd.DataFrame(cd["ablation_on_test"]).T.reset_index(names="setup")
-        ab["setup"] = ab["setup"].str.replace("_", " ")
+        names = {"majority_class": "Always guess the most common class",
+                 "tfidf_raw_text_upi_only": "TF-IDF on raw text (UPI data only)",
+                 "engineered_features_upi_only": "+ engineered tokens (UPI data only)",
+                 "engineered_features_all_data_lr_only": "+ all three datasets (LR only)",
+                 "lr_plus_naive_bayes_soft_vote (final)": "+ naive Bayes soft vote (final)"}
+        ab["setup"] = ab["setup"].map(lambda k: names.get(k, k.replace("_", " ")))
         fig = px.bar(ab, x="macro_f1", y="setup", orientation="h", text=ab["accuracy"].map(lambda v: f"acc {v:.1%}"))
         ramp = ["#475569", "#6366F1", "#7C3AED", "#A855F7", "#EC4899"]
         fig.update_traces(marker_color=ramp[-len(ab):], marker_cornerradius=6, textposition="outside")

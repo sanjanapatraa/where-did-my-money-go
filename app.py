@@ -2,7 +2,7 @@
 import streamlit as st
 
 st.set_page_config(page_title="Where Did My Money Go?", page_icon="💸", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 
 from ui import pages, state  # noqa: E402
 from ui.theme import esc, inject_css  # noqa: E402

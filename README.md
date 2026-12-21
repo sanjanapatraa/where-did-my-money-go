@@ -23,6 +23,9 @@ multi-page Streamlit interface with a human-in-the-loop teaching workflow.
 
 > Final-year B.Tech CSE project · Python · scikit-learn · SQLite · Streamlit · Plotly
 
+<p align="center"><img src="docs/motion.gif" width="800" alt="Animated tour: aurora background, page transitions, scroll reveals"><br>
+<sub>Animated tour of the live app · <a href="docs/motion-preview.mp4">full 37-second video</a></sub></p>
+
 ### At a glance
 
 | | |

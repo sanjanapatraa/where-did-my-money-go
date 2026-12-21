@@ -26,3 +26,11 @@ pages.{page}()
 def test_entrypoint_runs():
     at = AppTest.from_file("../app.py", default_timeout=300).run()
     assert not at.exception
+
+
+def test_motion_layer_survives_streamlit_sanitiser():
+    """Streamlit drops <script>/<style> whose text has "<" + letter or "/"; the motion layer must not."""
+    from ui.fx import FX_CSS, FX_JS, _check
+    assert _check(FX_CSS) and _check(FX_JS)
+    import inspect, ui.fx
+    assert "unsafe_allow_javascript=True" in inspect.getsource(ui.fx.install)

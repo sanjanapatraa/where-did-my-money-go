@@ -46,13 +46,20 @@ def _safe_csv(df: pd.DataFrame) -> bytes:
 def home():
     st.markdown("""
     <div class="hero"><div class="orb"></div>
+      <div class="chips"><div class="chip">🍔 ZOMATO → <b>Food &amp; dining</b></div><div class="chip">🔁 Netflix · <i>₹649 every month</i></div>
+        <div class="chip">📈 Next month · <u>forecast ± range</u></div></div>
       <div class="eyebrow">Personal finance intelligence</div>
       <h1>Where did my<br><span class="grad">money go?</span></h1>
       <p>Drop in a bank statement. An NLP model reads every cryptic UPI narration, SQL slices your spending,
       a forecaster trained on 4,500 real bank accounts predicts next month, and you find out the
       uncomfortable truth about your food delivery habit.</p>
     </div>""", unsafe_allow_html=True)
-    st.write("")
+    items = ["<em>01</em>NLP reads cryptic UPI narrations", "<em>02</em>91.2% accuracy on hand-labelled data",
+             "<em>03</em>SQL window functions", "<em>04</em>Forecaster trained on 4,500 real accounts",
+             "<em>05</em>Explainable anomaly alerts", "<em>06</em>Teach it, it learns your merchants",
+             "<em>07</em>Nothing leaves your browser session"]
+    track = "".join(f"<span>{i}</span>" for i in items * 2)
+    st.markdown(f'<div class="marquee"><div class="track">{track}</div></div>', unsafe_allow_html=True)
 
     left, right = st.columns([1.15, 1], gap="large")
     with left:

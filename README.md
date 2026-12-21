@@ -12,7 +12,7 @@ which payments look wrong, and what next month will cost.**
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.68-FF4B4B?logo=streamlit&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.10-F7931E?logo=scikitlearn&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-window_functions-003B57?logo=sqlite&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-47_passing-34D399)
+![Tests](https://img.shields.io/badge/tests-48_passing-34D399)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 </div>
@@ -31,7 +31,7 @@ multi-page Streamlit interface with a human-in-the-loop teaching workflow.
 | 📈 **12% better** | next-month forecast error than the strongest baseline, tested on 50,735 real account-months |
 | 🗄️ **8 SQL insights** | window functions (LAG, DENSE_RANK, PERCENT_RANK, running SUM) over a per-session SQLite database |
 | 🔒 **Private by design** | statements stay in the browser session's memory; nothing is stored |
-| ✅ **47 tests** | data, parser security, model metrics, SQL, anomalies, forecast and every UI page, run on every push |
+| ✅ **48 tests** | data, parser security, model metrics, SQL, anomalies, forecast and every UI page, run on every push |
 
 ### Screenshots
 
@@ -116,6 +116,15 @@ scale; the comparison between methods is what matters.
 | **Model lab** | Metrics, ablation, confusion matrix, per-class F1, forecaster benchmark, permutation importance, account-level backtest explorer, live classifier playground, every SQL query with its result |
 | **Data & privacy** | Dataset provenance, licences, privacy and security notes |
 
+### Motion and interaction design
+
+A custom motion layer (`ui/fx.py`) sits on top of Streamlit: a living aurora background with drifting ₹ sparks
+that lean towards the pointer, a circular page-transition curtain that opens from where you clicked, scroll-reveal
+with blur and stagger, charts that wipe in, numbers that count up, cards with a pointer spotlight, 3D tilt and a
+rotating neon border, magnetic buttons, a glowing scroll-progress bar and a confetti burst when your spending
+personality is revealed. Touch screens get a lighter version, the OS "reduce motion" setting turns all movement
+off, and without JavaScript every element simply stays visible.
+
 ## Architecture
 
 ```mermaid
@@ -148,7 +157,7 @@ ui/               theme.py (design system), state.py (session), pages.py
 models/           trained models + JSON model cards
 reports/          confusion matrix, test errors, forecast backtest sample
 data/raw          public datasets (MIT) · data/processed Berka monthly table · data/demo demo statements
-tests/            47 tests: data, features, parser security, model metrics, SQL, anomalies, forecast, every UI page
+tests/            48 tests: data, features, parser security, model metrics, SQL, anomalies, forecast, every UI page
 ```
 
 ## Data
@@ -172,7 +181,7 @@ the hand-labelled set.
 ```bash
 pip install -r requirements-dev.txt
 streamlit run app.py
-pytest -q                                    # 47 tests
+pytest -q                                    # 48 tests
 
 # Reproduce the models and every number above
 git clone https://github.com/jlacko/berka-dataset /tmp/berka

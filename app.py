@@ -5,9 +5,11 @@ st.set_page_config(page_title="Where Did My Money Go?", page_icon="💸", layout
                    initial_sidebar_state="auto")
 
 from ui import pages, state  # noqa: E402
+from ui import fx  # noqa: E402
 from ui.theme import esc, inject_css  # noqa: E402
 
 inject_css()
+fx.install()
 
 PAGES = {
     "home": st.Page(pages.home, title="Home", icon=":material/home:", default=True),

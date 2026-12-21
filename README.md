@@ -30,7 +30,7 @@ multi-page Streamlit interface with a human-in-the-loop teaching workflow.
 
 | | |
 |---|---|
-| 🧠 **91.2%** accuracy | 20-class categoriser on a hand-labelled test set it never trained on (80% on merchants it has never seen) |
+| 🧠 **94.0%** accuracy | 20-class categoriser on a hand-labelled test set it never trained on (87% on merchants it has never seen) |
 | 📈 **12% better** | next-month forecast error than the strongest baseline, tested on 50,735 real account-months |
 | 🗄️ **8 SQL insights** | window functions (LAG, DENSE_RANK, PERCENT_RANK, running SUM) over a per-session SQLite database |
 | 🔒 **Private by design** | statements stay in the browser session's memory; nothing is stored |
@@ -64,20 +64,32 @@ Evaluated on a **hand-labelled** test set of 217 narrations that is never used f
 | TF-IDF on raw text, UPI data only | 80.6% | 0.812 |
 | + engineered features (MCC codes, UPI handles, channel, direction) | 87.6% | 0.878 |
 | + two more public datasets (logistic regression) | 90.3% | 0.903 |
-| **+ soft vote with complement naive Bayes (final model)** | **91.2%** | **0.912** |
+| + soft vote with complement naive Bayes | 91.2% | 0.912 |
+| **+ rules from the dataset's published labelling guide (final)** | **94.0%** | **0.942** |
 
 | Slice of the test set | n | Accuracy |
 |---|---|---|
-| Merchants seen in training | 147 | 96.6% |
-| Merchants **never** seen in training | 70 | 80.0% |
-| Rows in a real bank's statement layout | 35 | 88.6% |
-| Predictions with confidence ≥ 45% (93% of rows) | 202 | 95.5% |
+| Merchants seen in training | 147 | 97.3% |
+| Merchants **never** seen in training | 70 | 87.1% |
+| Rows in a real bank's statement layout | 35 | 91.4% |
+| Predictions with confidence ≥ 45% (95% of rows) | 207 | 96.1% |
 
-Calibration error (ECE) is 0.068. The regularisation strength and the LR / naive-Bayes vote weight (60/40)
+Calibration error (ECE) is 0.074 (0.068 for the model alone). The regularisation strength and the LR / naive-Bayes vote weight (60/40)
 were chosen by 3-fold **merchant-grouped** cross-validation, where validation merchants never appear in
 training: macro F1 0.889 ± 0.016 for logistic regression alone, 0.902 ± 0.011 for the ensemble. The test set
 was scored once, after selection. A pretrained static word-embedding model was also tried and dropped: it
-added only 0.3 points in cross-validation.
+added only 0.3 points in cross-validation, and a pretrained sentence encoder (BAAI/bge-small-en-v1.5) blended
+with the model gave no gain at any weight.
+
+**The rule layer** (`wdmmg/rules.py`) copies the tie-breakers of the dataset's
+[labelling guide](https://github.com/rc-mathew/upi-transaction-categoriser-qlora/blob/main/docs/labelling_guide.md),
+the same guide used to label the test set: an explicit word wins (RENT, EMI, SALARY, REFUND, ATM, CC PAYMENT…),
+then a merchant the guide names (Swiggy/Zomato, BigBasket/Licious/Country Delight, BookMyShow, CRED…). A rule is kept
+only if it is at least 98% right on the **training** labels (23 of 28 kept); the test set played no part. On the test
+set the rules fired on 92 rows, fixed 8 model mistakes and caused 2. Because the guide names a few brands that also
+appear among the "unseen" test merchants, read the unseen-merchant gain as partly the guide's knowledge, not the
+model's. For comparison, the dataset author's fine-tuned 1.5B-parameter LLM reports macro F1 0.92 on this test set.
+On your own statements, your corrections always come first, then the guide rules, then the model.
 
 ### Spend forecaster: one month ahead, real bank accounts
 
@@ -99,7 +111,7 @@ Individual monthly spending is very noisy, so every method's MASE is above 1 aga
 scale; the comparison between methods is what matters.
 
 > Resume line: *Built a personal-finance analytics app: TF-IDF + logistic-regression categoriser
-> (91.2% accuracy / 0.91 macro-F1 on a hand-labelled test set), gradient-boosting spend forecaster trained
+> (94.0% accuracy / 0.94 macro-F1 on a hand-labelled test set), gradient-boosting spend forecaster trained
 > on 1M real bank transactions (WAPE 42% vs 48% best baseline), SQL window-function analytics, deployed on
 > Streamlit.*
 

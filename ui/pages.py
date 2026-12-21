@@ -54,7 +54,7 @@ def home():
       a forecaster trained on 4,500 real bank accounts predicts next month, and you find out the
       uncomfortable truth about your food delivery habit.</p>
     </div>""", unsafe_allow_html=True)
-    items = ["<em>01</em>NLP reads cryptic UPI narrations", "<em>02</em>91.2% accuracy on hand-labelled data",
+    items = ["<em>01</em>NLP reads cryptic UPI narrations", "<em>02</em>94% accuracy on hand-labelled data",
              "<em>03</em>SQL window functions", "<em>04</em>Forecaster trained on 4,500 real accounts",
              "<em>05</em>Explainable anomaly alerts", "<em>06</em>Teach it, it learns your merchants",
              "<em>07</em>Nothing leaves your browser session"]
@@ -649,13 +649,23 @@ def model_lab():
                  "tfidf_raw_text_upi_only": "TF-IDF on raw text (UPI data only)",
                  "engineered_features_upi_only": "+ engineered tokens (UPI data only)",
                  "engineered_features_all_data_lr_only": "+ all three datasets (LR only)",
-                 "lr_plus_naive_bayes_soft_vote (final)": "+ naive Bayes soft vote (final)"}
+                 "lr_plus_naive_bayes_soft_vote": "+ naive Bayes soft vote",
+                 "soft_vote_plus_guide_rules (final)": "+ labelling-guide rules (final)"}
         ab["setup"] = ab["setup"].map(lambda k: names.get(k, k.replace("_", " ")))
         fig = px.bar(ab, x="macro_f1", y="setup", orientation="h", text=ab["accuracy"].map(lambda v: f"acc {v:.1%}"))
-        ramp = ["#475569", "#6366F1", "#7C3AED", "#A855F7", "#EC4899"]
+        ramp = ["#475569", "#4F46E5", "#6366F1", "#7C3AED", "#A855F7", "#EC4899"]
         fig.update_traces(marker_color=ramp[-len(ab):], marker_cornerradius=6, textposition="outside")
         fig.update_layout(title="Ablation: what each step adds (macro F1 on the test set)", xaxis_range=[0, 1.08])
-        st.plotly_chart(style(fig, 340, legend=False), width="stretch")
+        st.plotly_chart(style(fig, 380, legend=False), width="stretch")
+        gr, mo, rf = cd.get("guide_rules", {}), r.get("model_only", {}), r.get("rules_fired", {})
+        if gr and mo:
+            st.caption(
+                f"The last step adds {len(gr['kept'])} rules copied from the dataset's published labelling guide "
+                f"(explicit words such as RENT, EMI, REFUND, and the brands the guide names). Each rule had to be "
+                f"at least 98% right on the training labels to be kept; the test set played no part in that. "
+                f"On the test set the rules fired on {rf['rows']} rows, fixed {rf['fixed']} model mistakes and "
+                f"caused {rf['broke']}. The model alone scores {mo['overall']['accuracy']:.1%} "
+                f"({mo['unseen_merchants']['accuracy']:.1%} on unseen merchants).")
         left, right = st.columns([1.25, 1])
         with left:
             cmx = pd.read_csv(ROOT / "reports" / "confusion_matrix.csv", index_col=0)
@@ -739,6 +749,11 @@ def model_lab():
                               marker_cornerradius=6, textposition="outside")
             fig.update_layout(title="Top-5 class probabilities", xaxis_range=[0, 1.1])
             st.plotly_chart(style(fig, 300, legend=False), width="stretch")
+            from wdmmg.rules import rule_labels
+            hit = rule_labels(pd.Series([txt[:300]]), pd.Series([dr]), set(cd.get("guide_rules", {}).get("kept", {})))
+            if hit["rule"].notna().iloc[0]:
+                st.success(f"Labelling-guide rule **{hit['rule'].iloc[0]}** fires, so the final label is "
+                           f"**{hit['category'].iloc[0]}** (rules come before the model's probabilities above).")
             _, table = explain(model, txt[:300], dr)
             st.dataframe(table, hide_index=True, width="stretch")
     with tab4:

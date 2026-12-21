@@ -1,5 +1,165 @@
 {
-  "model": "TF-IDF (engineered word uni/bi-grams + char 2-5-grams) -> soft vote of multinomial logistic regression (60%) and complement naive Bayes (40%)",
+  "model": "TF-IDF (engineered word uni/bi-grams + char 2-5-grams) -> soft vote of multinomial logistic regression (60%) and complement naive Bayes (40%), then the labelling-guide rule layer (explicit words and named merchants)",
+  "tried_and_dropped": {
+    "model2vec static embeddings": "+0.3 pts on test, not worth the extra dependency",
+    "BAAI/bge-small-en-v1.5 sentence embeddings blended with the tf-idf model": "no gain at any blend weight (0.2: 91.2%, 0.5: 89.4%, embeddings alone 77.4%); dropped"
+  },
+  "guide_rules": {
+    "source": "rc-mathew/upi-transaction-categoriser-qlora docs/labelling_guide.md",
+    "kept": {
+      "CRED": 0.9957,
+      "INSTAMART": 0.9875,
+      "LIC": 0.9882,
+      "Swiggy/Zomato": 0.9902,
+      "brokers": 0.9939,
+      "foreign-currency markup": 0.9939,
+      "grocery apps": 0.9963,
+      "health apps": 0.9943,
+      "ride/rail": 0.9959,
+      "shopping apps": 0.9966,
+      "streaming": 0.9972,
+      "utilities": 0.9938,
+      "word: ATM": 0.9988,
+      "word: CC PAYMENT": 0.9953,
+      "word: DTH/recharge": 0.9928,
+      "word: EMI": 0.9977,
+      "word: INTEREST": 0.9984,
+      "word: REFUND": 0.9988,
+      "word: RENT": 0.9992,
+      "word: SALARY": 0.9983,
+      "word: bounce charge": 0.9976,
+      "word: investment": 0.9933,
+      "word: pharmacy": 0.9818
+    },
+    "train_precision": {
+      "CRED": {
+        "fired_on_train": 229,
+        "correct": 229,
+        "smoothed_precision": 0.9957
+      },
+      "INSTAMART": {
+        "fired_on_train": 78,
+        "correct": 78,
+        "smoothed_precision": 0.9875
+      },
+      "LIC": {
+        "fired_on_train": 83,
+        "correct": 83,
+        "smoothed_precision": 0.9882
+      },
+      "Swiggy/Zomato": {
+        "fired_on_train": 100,
+        "correct": 100,
+        "smoothed_precision": 0.9902
+      },
+      "brokers": {
+        "fired_on_train": 162,
+        "correct": 162,
+        "smoothed_precision": 0.9939
+      },
+      "foreign-currency markup": {
+        "fired_on_train": 163,
+        "correct": 163,
+        "smoothed_precision": 0.9939
+      },
+      "grocery apps": {
+        "fired_on_train": 270,
+        "correct": 270,
+        "smoothed_precision": 0.9963
+      },
+      "health apps": {
+        "fired_on_train": 174,
+        "correct": 174,
+        "smoothed_precision": 0.9943
+      },
+      "ride/rail": {
+        "fired_on_train": 239,
+        "correct": 239,
+        "smoothed_precision": 0.9959
+      },
+      "shopping apps": {
+        "fired_on_train": 290,
+        "correct": 290,
+        "smoothed_precision": 0.9966
+      },
+      "streaming": {
+        "fired_on_train": 352,
+        "correct": 352,
+        "smoothed_precision": 0.9972
+      },
+      "utilities": {
+        "fired_on_train": 160,
+        "correct": 160,
+        "smoothed_precision": 0.9938
+      },
+      "word: ATM": {
+        "fired_on_train": 848,
+        "correct": 848,
+        "smoothed_precision": 0.9988
+      },
+      "word: CC PAYMENT": {
+        "fired_on_train": 211,
+        "correct": 211,
+        "smoothed_precision": 0.9953
+      },
+      "word: DTH/recharge": {
+        "fired_on_train": 137,
+        "correct": 137,
+        "smoothed_precision": 0.9928
+      },
+      "word: EMI": {
+        "fired_on_train": 437,
+        "correct": 437,
+        "smoothed_precision": 0.9977
+      },
+      "word: FASTag/metro": {
+        "fired_on_train": 44,
+        "correct": 44,
+        "smoothed_precision": 0.9783
+      },
+      "word: INTEREST": {
+        "fired_on_train": 618,
+        "correct": 618,
+        "smoothed_precision": 0.9984
+      },
+      "word: REFUND": {
+        "fired_on_train": 822,
+        "correct": 822,
+        "smoothed_precision": 0.9988
+      },
+      "word: RENT": {
+        "fired_on_train": 1200,
+        "correct": 1200,
+        "smoothed_precision": 0.9992
+      },
+      "word: SALARY": {
+        "fired_on_train": 583,
+        "correct": 583,
+        "smoothed_precision": 0.9983
+      },
+      "word: bounce charge": {
+        "fired_on_train": 411,
+        "correct": 411,
+        "smoothed_precision": 0.9976
+      },
+      "word: investment": {
+        "fired_on_train": 147,
+        "correct": 147,
+        "smoothed_precision": 0.9933
+      },
+      "word: pharmacy": {
+        "fired_on_train": 53,
+        "correct": 53,
+        "smoothed_precision": 0.9818
+      }
+    },
+    "never_fired_on_train": [
+      "Amazon Pay bill",
+      "CRED rent",
+      "lenders",
+      "rent apps"
+    ]
+  },
   "selected_alpha": 0.3,
   "selected_lr_weight": 0.6,
   "cv_selection": {
@@ -71,42 +231,68 @@
       "weighted_f1": 0.9037,
       "n": 217
     },
-    "lr_plus_naive_bayes_soft_vote (final)": {
+    "lr_plus_naive_bayes_soft_vote": {
       "accuracy": 0.9124,
       "macro_f1": 0.9123,
       "weighted_f1": 0.9132,
+      "n": 217
+    },
+    "soft_vote_plus_guide_rules (final)": {
+      "accuracy": 0.9401,
+      "macro_f1": 0.942,
+      "weighted_f1": 0.9404,
       "n": 217
     }
   },
   "test_results": {
     "overall": {
-      "accuracy": 0.9124,
-      "macro_f1": 0.9123,
-      "weighted_f1": 0.9132,
+      "accuracy": 0.9401,
+      "macro_f1": 0.942,
+      "weighted_f1": 0.9404,
       "n": 217
     },
+    "model_only": {
+      "overall": {
+        "accuracy": 0.9124,
+        "macro_f1": 0.9123,
+        "weighted_f1": 0.9132,
+        "n": 217
+      },
+      "unseen_merchants": {
+        "accuracy": 0.8,
+        "macro_f1": 0.7029,
+        "weighted_f1": 0.8178,
+        "n": 70
+      },
+      "calibration_ece": 0.0677
+    },
+    "rules_fired": {
+      "rows": 92,
+      "fixed": 8,
+      "broke": 2
+    },
     "seen_merchants": {
-      "accuracy": 0.966,
-      "macro_f1": 0.9215,
-      "weighted_f1": 0.9688,
+      "accuracy": 0.9728,
+      "macro_f1": 0.9739,
+      "weighted_f1": 0.9735,
       "n": 147
     },
     "unseen_merchants": {
-      "accuracy": 0.8,
-      "macro_f1": 0.7029,
-      "weighted_f1": 0.8178,
+      "accuracy": 0.8714,
+      "macro_f1": 0.7522,
+      "weighted_f1": 0.8787,
       "n": 70
     },
     "real_statement_layout": {
-      "accuracy": 0.8857,
-      "macro_f1": 0.8748,
-      "weighted_f1": 0.894,
+      "accuracy": 0.9143,
+      "macro_f1": 0.8917,
+      "weighted_f1": 0.9229,
       "n": 35
     },
-    "calibration_ece": 0.0677,
+    "calibration_ece": 0.0738,
     "confidence_ge_0.45": {
-      "coverage": 0.9309,
-      "accuracy": 0.9554
+      "coverage": 0.9539,
+      "accuracy": 0.9614
     }
   },
   "per_class": {
@@ -117,27 +303,27 @@
       "support": 15.0
     },
     "Groceries": {
-      "precision": 0.889,
-      "recall": 0.8,
-      "f1-score": 0.842,
+      "precision": 0.909,
+      "recall": 1.0,
+      "f1-score": 0.952,
       "support": 10.0
     },
     "Shopping": {
-      "precision": 0.889,
+      "precision": 0.8,
       "recall": 0.8,
-      "f1-score": 0.842,
+      "f1-score": 0.8,
       "support": 10.0
     },
     "Travel & transport": {
-      "precision": 0.75,
+      "precision": 1.0,
       "recall": 0.9,
-      "f1-score": 0.818,
+      "f1-score": 0.947,
       "support": 10.0
     },
     "Bills & utilities": {
-      "precision": 0.889,
-      "recall": 0.8,
-      "f1-score": 0.842,
+      "precision": 0.909,
+      "recall": 1.0,
+      "f1-score": 0.952,
       "support": 10.0
     },
     "Entertainment & subscriptions": {
@@ -159,9 +345,9 @@
       "support": 10.0
     },
     "Insurance": {
-      "precision": 1.0,
+      "precision": 0.9,
       "recall": 0.9,
-      "f1-score": 0.947,
+      "f1-score": 0.9,
       "support": 10.0
     },
     "Loan EMI": {
@@ -177,9 +363,9 @@
       "support": 10.0
     },
     "Investments": {
-      "precision": 0.889,
-      "recall": 0.8,
-      "f1-score": 0.842,
+      "precision": 0.909,
+      "recall": 1.0,
+      "f1-score": 0.952,
       "support": 10.0
     },
     "Cash withdrawal": {
@@ -190,14 +376,14 @@
     },
     "Bank charges & penalties": {
       "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
+      "recall": 0.929,
+      "f1-score": 0.963,
       "support": 14.0
     },
     "Transfer out": {
-      "precision": 0.714,
+      "precision": 0.909,
       "recall": 1.0,
-      "f1-score": 0.833,
+      "f1-score": 0.952,
       "support": 10.0
     },
     "Transfer in": {
@@ -207,15 +393,15 @@
       "support": 10.0
     },
     "Salary": {
-      "precision": 0.833,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1-score": 0.909,
+      "f1-score": 1.0,
       "support": 10.0
     },
     "Refund & cashback": {
       "precision": 1.0,
-      "recall": 0.75,
-      "f1-score": 0.857,
+      "recall": 0.833,
+      "f1-score": 0.909,
       "support": 12.0
     },
     "Interest & dividend": {
@@ -254,5 +440,5 @@
     "Travel & transport"
   ],
   "sklearn_version": "1.10.0",
-  "train_seconds": 551.8
+  "train_seconds": 702.5
 }

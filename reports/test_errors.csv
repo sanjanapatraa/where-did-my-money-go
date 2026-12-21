@@ -1,20 +1,14 @@
-narration,direction,category,predicted,confidence,bank_format,unseen_merchant
-UPI/P2M/434177120943/CHAAYOS/UPI/HDFC BANK,debit,Food & dining,Transfer out,0.528,axis,1
-UPI/434455019832/Licious/licious.rzp@hdfcbank/HDFC BANK,debit,Groceries,Food & dining,0.143,icici,1
-POS 524409XXXXXX8812 LENSKART SOLUTIONS BLR,debit,Shopping,Groceries,0.196,hdfc,1
-UPI/434811873390/Yulu ride/yulu.payu@hdfcbank/HDFC BANK,debit,Travel & transport,Entertainment & subscriptions,0.236,icici,1
-UPI/P2M/435230018865/TATA PLAY LTD/DTH recharge/ICICI BANK,debit,Bills & utilities,Travel & transport,0.422,axis,1
-UPI/P2M/435701192286/KUVERA/MF purchase/YES BANK,debit,Investments,Transfer out,0.251,axis,1
-NFT/Director of Tre/RBISH00483405986/RESERVE BA,credit,Other,Transfer in,0.981,federal,0
-UPI IN/663295018250/poweraccess.payupayments/0000,credit,Refund & cashback,Transfer in,0.682,federal,0
-UPIOUT/619551049350/bookmyshow.razorpay@hdfc/4722,debit,Entertainment & subscriptions,Travel & transport,0.852,federal,0
-UPI IN/667931498490/supermoney.payout@yespay/0000,credit,Refund & cashback,Transfer in,0.508,federal,1
-UPI/DR/397293224635/DISTRICT BY ZOMATO/YESB/district.payu@ybl/Event,debit,Entertainment & subscriptions,Salary,0.397,canara,1
-TO TRANSFER-INB PPF DEPOSIT--,debit,Investments,Transfer out,0.479,sbi,0
-BY TRANSFER-NEFT*SBIN0000691*IRCTC TKT REFUND--,credit,Refund & cashback,Salary,0.59,sbi,0
-ACH/MONEYVIEW/7056242817,debit,Loan EMI,Investments,0.481,icici,1
-UPI-ONECARD-onecard.billdesk@hdfcbank-HDFC0000001-175325892186-BILL,debit,Credit card payment,Bills & utilities,0.413,hdfc,1
-TO TRANSFER-UPI/DR/794705985560/TATA AIG GENERAL/HDFC/tataaig@hdfcbank/Motor--,debit,Insurance,Shopping,0.173,sbi,1
-UPI/COUNTRY DELIGHT/797190576296/Milk,debit,Groceries,Transfer out,0.414,kotak,1
-PCD/652259XXXXXX2611/DECATHLON SPORTS/BANGALORE,debit,Shopping,Entertainment & subscriptions,0.233,kotak,1
-UPI/P2M/553434567921/BHARAT GAS/LPG booking/HDFC BANK,debit,Bills & utilities,Travel & transport,0.932,axis,1
+narration,direction,category,predicted,confidence,rule,bank_format,unseen_merchant
+UPI/P2M/434177120943/CHAAYOS/UPI/HDFC BANK,debit,Food & dining,Transfer out,0.528,,axis,1
+POS 524409XXXXXX8812 LENSKART SOLUTIONS BLR,debit,Shopping,Groceries,0.196,,hdfc,1
+UPI/434811873390/Yulu ride/yulu.payu@hdfcbank/HDFC BANK,debit,Travel & transport,Entertainment & subscriptions,0.236,,icici,1
+NFT/Director of Tre/RBISH00483405986/RESERVE BA,credit,Other,Transfer in,0.981,,federal,0
+UPI IN/663295018250/poweraccess.payupayments/0000,credit,Refund & cashback,Transfer in,0.682,,federal,0
+UPI IN/667931498490/supermoney.payout@yespay/0000,credit,Refund & cashback,Transfer in,0.508,,federal,1
+UPI/DR/397293224635/DISTRICT BY ZOMATO/YESB/district.payu@ybl/Event,debit,Entertainment & subscriptions,Food & dining,0.99,Swiggy/Zomato,canara,1
+UPI/AMAZON PRIME/367137969713/Prime membership,debit,Entertainment & subscriptions,Shopping,0.997,shopping apps,kotak,0
+ECS RETURN CHG-LIC OF INDIA,debit,Bank charges & penalties,Insurance,0.988,LIC,canara,0
+ACH/MONEYVIEW/7056242817,debit,Loan EMI,Investments,0.481,,icici,1
+UPI-ONECARD-onecard.billdesk@hdfcbank-HDFC0000001-175325892186-BILL,debit,Credit card payment,Bills & utilities,0.413,,hdfc,1
+TO TRANSFER-UPI/DR/794705985560/TATA AIG GENERAL/HDFC/tataaig@hdfcbank/Motor--,debit,Insurance,Shopping,0.173,,sbi,1
+PCD/652259XXXXXX2611/DECATHLON SPORTS/BANGALORE,debit,Shopping,Entertainment & subscriptions,0.233,,kotak,1

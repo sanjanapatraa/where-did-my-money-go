@@ -4,7 +4,10 @@ Protocol
   1. Model selection: 3-fold GroupKFold on the UPI training set, grouped by merchant so validation
      merchants are never seen in training (the extra public datasets are always in the training folds).
   2. Ablation: raw-text baseline vs engineered features vs extra data, scored on the hand-labelled test set.
-  3. Final model: refit on the full corpus with the selected hyper-parameter; report on the hand-labelled test
+  3. Labelling-guide rules (wdmmg/rules.py): each rule's precision is measured on the UPI *training* labels
+     (same annotation guide as the test set); rules under 98% smoothed precision, or firing fewer than 20 times,
+     are dropped. The test set plays no part in keeping or dropping a rule.
+  4. Final model: refit on the full corpus with the selected hyper-parameter; report on the hand-labelled test
      set (217 rows, never used for fitting or selection) overall, by seen/unseen merchant and by bank layout.
 
 Outputs: models/categoriser.joblib, models/categoriser_card.json, reports/confusion_matrix.csv
@@ -26,6 +29,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from sklearn.model_selection import GroupKFold  # noqa: E402
 
 from wdmmg.categoriser import CARD_PATH, MODEL_PATH, build_pipeline  # noqa: E402
+from wdmmg.rules import EXPLICIT, MERCHANTS, apply_rules, rule_labels  # noqa: E402
 from wdmmg.datasets import (TAXONOMY, load_sumeet, load_upi, load_us, model_text, test_set,  # noqa: E402
                             training_corpus, validate)
 
@@ -109,12 +113,29 @@ def main():
     m = build_pipeline(alpha=best, weight=1.0).fit(X_all, corpus["category"])
     ablation["engineered_features_all_data_lr_only"] = scores(test["category"], m.predict(X_test))
 
-    # 3. final model
+    # 3. labelling-guide rules, kept or dropped on training-set precision only
+    r = rule_labels(upi["narration"], upi["direction"])
+    fired = r["rule"].notna()
+    rule_stats, kept = {}, {}
+    for name, g in r[fired].groupby("rule"):
+        n, k = len(g), int((g["category"] == upi.loc[g.index, "category"]).sum())
+        smoothed = (k + 1) / (n + 2)
+        rule_stats[name] = {"fired_on_train": n, "correct": k, "smoothed_precision": round(smoothed, 4)}
+        if n >= 20 and smoothed >= 0.98:
+            kept[name] = round(smoothed, 4)
+    all_rules = [x[0] for x in EXPLICIT] + [x[0] for x in MERCHANTS]
+    print(f"guide rules kept {len(kept)}/{len(all_rules)}")
+
+    # 4. final model
     final = build_pipeline(alpha=best, weight=best_w).fit(X_all, corpus["category"])
     proba = final.predict_proba(X_test)
-    pred = final.classes_[proba.argmax(1)]
-    conf = proba.max(1)
-    ablation["lr_plus_naive_bayes_soft_vote (final)"] = scores(test["category"], pred)
+    model_pred = final.classes_[proba.argmax(1)]
+    ablation["lr_plus_naive_bayes_soft_vote"] = scores(test["category"], model_pred)
+    pred, rule_hit = apply_rules(model_pred.astype(object), test["narration"], test["direction"], set(kept))
+    pred = pred.astype(str)
+    rl = rule_labels(test["narration"], test["direction"], set(kept))
+    conf = np.where(rule_hit, rl["rule"].map(kept).fillna(0).to_numpy(float), proba.max(1))
+    ablation["soft_vote_plus_guide_rules (final)"] = scores(test["category"], pred)
     for k, v in ablation.items():
         print(f"  {k:40s} {v}")
 
@@ -123,8 +144,13 @@ def main():
     unseen = test["unseen_merchant"].to_numpy() == 1
     real_layout = test["bank_format"].to_numpy() == "federal"
     keep = conf >= 0.45
+    model_correct = model_pred == y
     results = {
         "overall": scores(y, pred),
+        "model_only": {"overall": scores(y, model_pred), "unseen_merchants": scores(y[unseen], model_pred[unseen]),
+                       "calibration_ece": round(ece(proba.max(1), model_correct), 4)},
+        "rules_fired": {"rows": int(rule_hit.sum()), "fixed": int((rule_hit & correct & ~model_correct).sum()),
+                        "broke": int((rule_hit & ~correct & model_correct).sum())},
         "seen_merchants": scores(y[~unseen], pred[~unseen]),
         "unseen_merchants": scores(y[unseen], pred[unseen]),
         "real_statement_layout": scores(y[real_layout], pred[real_layout]),
@@ -140,15 +166,25 @@ def main():
     cm = pd.DataFrame(confusion_matrix(y, pred, labels=labels), index=labels, columns=labels)
     (ROOT / "reports").mkdir(exist_ok=True)
     cm.to_csv(ROOT / "reports" / "confusion_matrix.csv")
-    errors = test.assign(predicted=pred, confidence=conf.round(3))[~correct]
-    errors[["narration", "direction", "category", "predicted", "confidence", "bank_format", "unseen_merchant"]] \
+    errors = test.assign(predicted=pred, confidence=conf.round(3), rule=rl["rule"])[~correct]
+    errors[["narration", "direction", "category", "predicted", "confidence", "rule", "bank_format",
+            "unseen_merchant"]] \
         .to_csv(ROOT / "reports" / "test_errors.csv", index=False)
 
     MODEL_PATH.parent.mkdir(exist_ok=True)
     joblib.dump(final, MODEL_PATH, compress=3)
     card = {
         "model": "TF-IDF (engineered word uni/bi-grams + char 2-5-grams) -> soft vote of multinomial logistic "
-                 f"regression ({best_w:.0%}) and complement naive Bayes ({1 - best_w:.0%})",
+                 f"regression ({best_w:.0%}) and complement naive Bayes ({1 - best_w:.0%}), then the labelling-guide "
+                 "rule layer (explicit words and named merchants)",
+        "tried_and_dropped": {
+            "model2vec static embeddings": "+0.3 pts on test, not worth the extra dependency",
+            "BAAI/bge-small-en-v1.5 sentence embeddings blended with the tf-idf model": "no gain at any blend "
+            "weight (0.2: 91.2%, 0.5: 89.4%, embeddings alone 77.4%); dropped",
+        },
+        "guide_rules": {"source": "rc-mathew/upi-transaction-categoriser-qlora docs/labelling_guide.md",
+                        "kept": kept, "train_precision": rule_stats,
+                        "never_fired_on_train": sorted(set(all_rules) - set(rule_stats))},
         "selected_alpha": best, "selected_lr_weight": best_w, "cv_selection": cv,
         "training_rows": int(len(corpus)), "training_sources": corpus["source"].value_counts().to_dict(),
         "test_set": "rc-mathew/upi-transaction-narrations-synthetic test.csv (hand-labelled, 217 rows)",

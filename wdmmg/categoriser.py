@@ -20,6 +20,7 @@ from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import FeatureUnion, Pipeline
 
 from .datasets import model_text
+from .rules import rule_labels
 from .textprep import normalise
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
@@ -119,9 +120,18 @@ def display_merchant(description: str) -> str:
     return " ".join(words[:3]).upper()[:32] or "UNKNOWN"
 
 
+def guide_rules() -> dict[str, float]:
+    """Labelling-guide rules that passed the training-precision check, with their smoothed precision."""
+    return model_card().get("guide_rules", {}).get("kept", {})
+
+
 def categorise(df: pd.DataFrame, model: Pipeline, corrections: dict[str, str] | None = None,
-               consistent: bool = True) -> pd.DataFrame:
-    """Add category, confidence, runner-up class and the source of the label (model or user rule)."""
+               consistent: bool = True, rules: dict[str, float] | None = None) -> pd.DataFrame:
+    """Add category, confidence, runner-up class and the source of the label (model, guide rule or your rule).
+
+    Order of precedence: your corrections > labelling-guide rules > model. `rules` defaults to the rules kept in
+    the model card; pass {} to see the model alone.
+    """
     out = df.copy()
     proba = model.predict_proba(model_text(out["direction"], out["description"]))
     classes = model.classes_
@@ -146,6 +156,16 @@ def categorise(df: pd.DataFrame, model: Pipeline, corrections: dict[str, str] | 
     out["merchant_key"] = key
     out["merchant"] = key.map(canonical)
     out["label_source"] = "model"
+    rules = guide_rules() if rules is None else rules
+    if rules and len(out):
+        r = rule_labels(out["description"], out["direction"], set(rules))
+        fired = r["category"].notna()
+        changed = fired & (r["category"] != out["category"])
+        out.loc[changed, "alt_category"] = out.loc[changed, "category"]
+        out.loc[changed, "alt_confidence"] = out.loc[changed, "confidence"]
+        out.loc[fired, "category"] = r.loc[fired, "category"]
+        out.loc[fired, "confidence"] = r.loc[fired, "rule"].map(rules).round(3)
+        out.loc[fired, "label_source"] = "guide rule"
     if corrections:
         hit = key.isin(corrections.keys())
         out.loc[hit, "category"] = key[hit].map(corrections)

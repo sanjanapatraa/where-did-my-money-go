@@ -106,16 +106,31 @@ def test_model_card_meets_reported_metrics():
     card = json.loads((ROOT / "models" / "categoriser_card.json").read_text())
     assert card["test_results"]["overall"]["accuracy"] >= 0.90
     ab = card["ablation_on_test"]
-    assert ab["lr_plus_naive_bayes_soft_vote (final)"]["macro_f1"] > ab["engineered_features_all_data_lr_only"][
-        "macro_f1"] > ab["tfidf_raw_text_upi_only"]["macro_f1"]
+    assert ab["soft_vote_plus_guide_rules (final)"]["macro_f1"] > ab["lr_plus_naive_bayes_soft_vote"]["macro_f1"] \
+        > ab["engineered_features_all_data_lr_only"]["macro_f1"] > ab["tfidf_raw_text_upi_only"]["macro_f1"]
+    # every kept guide rule earned its place on training labels, never on the test set
+    rules = card["guide_rules"]
+    assert rules["kept"] and all(rules["train_precision"][r]["smoothed_precision"] >= 0.98 for r in rules["kept"])
+
+
+def test_guide_rules_follow_tie_breakers():
+    from wdmmg.rules import match
+    assert match("UPI/1/SWIGGY INSTAMART/x@ybl", "debit")[0] == "Groceries"      # specific name first
+    assert match("BY TRANSFER-NEFT IRCTC TKT REFUND", "credit")[0] == "Refund & cashback"  # explicit word wins
+    assert match("UPI/1/CRED/cred.rent@axl/RENT", "debit")[0] == "Rent"
+    assert match("UPI/1/ZOMATO/zomato@icici", "credit") == (None, None)          # merchant credits left to model
+    assert match("UPI/1/CURRENT ACCOUNT/abc@ybl", "debit") == (None, None)       # 'RENT' only as a whole word
 
 
 def test_model_reproduces_card_accuracy(model):
     t = load_test_set()
+    card = json.loads((ROOT / "models" / "categoriser_card.json").read_text())
     s = categorise(t.rename(columns={"narration": "description"}), model, consistent=False)
     acc = (s["category"] == t["category"]).mean()
-    card = json.loads((ROOT / "models" / "categoriser_card.json").read_text())
     assert acc == pytest.approx(card["test_results"]["overall"]["accuracy"], abs=0.005)
+    s = categorise(t.rename(columns={"narration": "description"}), model, consistent=False, rules={})
+    acc = (s["category"] == t["category"]).mean()
+    assert acc == pytest.approx(card["test_results"]["model_only"]["overall"]["accuracy"], abs=0.005)
 
 
 def test_merchant_consistency_and_rules(model):

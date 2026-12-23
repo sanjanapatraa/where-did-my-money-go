@@ -15,7 +15,7 @@ html, body { background:#07070D !important; }
 .stApp { background:transparent !important; }
 [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"], [data-testid="stBottom"] > div
   { background:transparent !important; }
-[data-testid="stElementContainer"]:has(#fx-root) { display:none !important; }
+[data-testid="stElementContainer"]:has(#fx-root), [data-testid="stElementContainer"]:has(#fx-show-root) { display:none !important; }
 #fx-bg { position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:none; filter:blur(36px) saturate(1.25);
   opacity:0; transition:opacity 1.6s ease; }
 #fx-bg.on { opacity:1; }
@@ -65,11 +65,10 @@ body::after { content:""; position:fixed; inset:-50%; z-index:2; pointer-events:
 body.fx-pointer #fx-dot, body.fx-pointer #fx-ring { opacity:1; }
 
 /* scroll reveal (only ever added by the script, so nothing hides without JavaScript) */
-.fx-r { opacity:0; transform:translateY(34px) scale(.985); filter:blur(8px); }
+.fx-r { opacity:0; transform:perspective(1400px) rotateX(16deg) translateY(70px) scale(.95); transform-origin:50% 100%; filter:blur(10px); }
 .fx-r.fx-in { opacity:1; transform:none; filter:none;
   transition:opacity .8s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1), filter .8s ease;
   transition-delay:var(--fx-d,0ms); }
-.fx-r.fx-in [data-testid="stPlotlyChart"] { animation:wipe 1.25s cubic-bezier(.65,0,.25,1) both; animation-delay:calc(var(--fx-d,0ms) + 120ms); }
 @keyframes wipe { from { clip-path:inset(0 100% 0 0 round 16px); } to { clip-path:inset(0 0 0 0 round 0); } }
 
 /* titles: masked sweep + shimmer; section headings draw their underline */
@@ -145,11 +144,11 @@ div[data-testid="stTabs"] [data-baseweb="tab-panel"] { animation:tabIn .55s cubi
 .card.alert { animation:alertGlow 3.2s ease-in-out infinite !important; }
 @keyframes alertGlow { 0%,100% { box-shadow:0 0 0 0 rgba(248,113,113,0); } 50% { box-shadow:0 0 28px -6px rgba(248,113,113,.45); } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
-  .fx-r { opacity:1 !important; transform:none !important; filter:none !important; }
-  body::after { display:none; }
-}
+/* calm mode: chosen by the OS "reduce motion" setting or the motion switch; every animation is cut short */
+html.fx-calm *, html.fx-calm *::before, html.fx-calm *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important;
+  transition-duration:.001ms !important; }
+html.fx-calm .fx-r { opacity:1 !important; transform:none !important; filter:none !important; }
+html.fx-calm body::after { display:none; }
 </style>
 """
 
@@ -159,10 +158,14 @@ FX_JS = r"""
 (() => {
   const W = window, D = document;
   if (W.__wdmmgFx) { W.__wdmmgFx.scan(); return; }
-  const reduce = W.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // motion: the switch in the corner wins; otherwise follow the OS "reduce motion" setting
+  let saved = null; try { saved = W.localStorage.getItem('wdmmg-motion'); } catch (e) {}
+  const osCalm = W.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = (saved || (osCalm ? 'calm' : 'full')) === 'calm';
+  D.documentElement.classList.toggle('fx-calm', reduce);
   const fine = W.matchMedia('(pointer: fine)').matches && W.innerWidth > 900;
   const small = W.innerWidth < 700;
-  const fx = W.__wdmmgFx = {};
+  const fx = W.__wdmmgFx = {calm:reduce, osCalm:osCalm, saved:saved};
   const mk = (tag, id) => { const e = D.createElement(tag); e.id = id; D.body.appendChild(e); return e; };
 
   /* ---------- living background: drifting aurora + rising sparks that lean towards the pointer ---------- */
@@ -257,18 +260,20 @@ FX_JS = r"""
   const NUM = /\d[\d,]*(?:\.\d+)?/g;
   function countUp(el) {
     const final = el.textContent;
+    if (el.dataset.fxAnim) return;  // our own frames change the text: never restart mid-count
     if (reduce || el.dataset.fxFinal === final || !/\d/.test(final)) { el.dataset.fxFinal = final; return; }
-    el.dataset.fxFinal = final;
+    el.dataset.fxFinal = final; el.dataset.fxAnim = '1';
     const parts = [...final.matchAll(NUM)].map(m => ({s:m[0], v:parseFloat(m[0].replace(/,/g, '')),
       dec:(m[0].split('.')[1] || '').length, indian:/\d,\d\d,\d{3}/.test(m[0]) || /^\d{1,2},\d{2},/.test(m[0]), grp:m[0].includes(',')}));
     const fmt = (p, v) => !p.grp ? v.toFixed(p.dec) :
       v.toLocaleString(p.indian || final.includes('₹') ? 'en-IN' : 'en-US', {minimumFractionDigits:p.dec, maximumFractionDigits:p.dec});
     const t0 = performance.now(), dur = 1500;
     (function step(t) {
-      if (el.dataset.fxFinal !== final) return;
+      if (el.dataset.fxFinal !== final) { delete el.dataset.fxAnim; return; }
       const k = Math.min(1, Math.max(0, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 4); let i = 0;
       el.textContent = final.replace(NUM, () => { const p = parts[i++]; return fmt(p, p.v * e); });
-      if (k < 1) requestAnimationFrame(step); else el.textContent = final;
+      if (k < 1) requestAnimationFrame(step);
+      else { el.textContent = final; delete el.dataset.fxAnim; el.closest('.card') && el.closest('.card').classList.add('fx-done'); }
     })(t0);
   }
 
@@ -298,6 +303,7 @@ FX_JS = r"""
       el.querySelectorAll('.kpi .value').forEach(countUp);
       el.querySelectorAll('.section').forEach(s => s.classList.add('fx-drawn'));
       el.querySelectorAll('.persona').forEach(burst);
+      if (fx.onReveal) fx.onReveal(el);
     }
   }, {threshold:.08, rootMargin:'0px 0px -6% 0px'});
   fx.scan = () => {
@@ -310,11 +316,12 @@ FX_JS = r"""
       if (reduce || el.offsetHeight < 4) return;
       el.dataset.fx = 't';
       const r = el.getBoundingClientRect();
-      if (!isFresh && r.top < W.innerHeight) { el.querySelectorAll('.kpi .value').forEach(countUp); return; }
+      if (!isFresh && r.top < W.innerHeight) { el.querySelectorAll('.kpi .value').forEach(countUp); if (fx.onReveal) fx.onReveal(el); return; }
       el.classList.add('fx-r'); io.observe(el);
     });
     // a number that changes in place (new month, new upload) counts up again
-    main.querySelectorAll('.fx-in .kpi .value').forEach(v => { if (v.dataset.fxFinal && v.dataset.fxFinal !== v.textContent) countUp(v); });
+    main.querySelectorAll('.fx-in .kpi .value').forEach(v => { if (!v.dataset.fxAnim && v.dataset.fxFinal && v.dataset.fxFinal !== v.textContent) countUp(v); });
+    if (fx.onScan) fx.onScan(main);
     // safety net: anything still hidden after 2.5 s is shown
     setTimeout(() => D.querySelectorAll('.fx-r:not(.fx-in)').forEach(el => {
       const r = el.getBoundingClientRect(); if (r.top < W.innerHeight && r.bottom > 0) el.classList.add('fx-in'); }), 2500);
@@ -332,8 +339,14 @@ FX_JS = r"""
     const now = performance.now(); fresh = now;
     if (reduce || now - lastPlay < 1200) return;
     lastPlay = now;
-    const page = location.pathname.split('/').filter(Boolean).pop() || 'home';
-    cmd.textContent = '> wdmmg open --page ' + page.replace(/[^a-z-]/gi, '');
+    const page = (location.pathname.split('/').filter(Boolean).pop() || 'home').replace(/[^a-z-]/gi, '');
+    fx.count = (fx.count || 0) + 1;
+    // later page changes rotate through the other transitions (ui/fx_show.py); the first load gets the curtain
+    if (fx.altTransition && fx.count > 1 && fx.altTransition(page, lastClick, fx.count)) return;
+    fx.circle(page);
+  }
+  fx.circle = page => {
+    cmd.textContent = '> wdmmg open --page ' + page;
     curtain.style.setProperty('--cx', `${lastClick[0]}px`); curtain.style.setProperty('--cy', `${lastClick[1]}px`);
     curtain.classList.remove('play'); void curtain.offsetWidth; curtain.classList.add('play');
   }
@@ -361,3 +374,5 @@ def install() -> None:
     """Add the motion layer. Safe to call on every rerun: the script installs itself once per tab."""
     st.html(_check(FX_CSS))
     st.html(_check(FX_JS), unsafe_allow_javascript=True)
+    from . import fx_show  # the louder half: rotating transitions, self-building charts, ghost cursor
+    fx_show.install()

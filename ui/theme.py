@@ -45,6 +45,26 @@ header[data-testid="stHeader"] { background:transparent; }
 .kpi .label { color:var(--muted); font-size:.74rem; text-transform:uppercase; letter-spacing:.1em; font-weight:600; }
 .kpi .value { font-size:1.85rem; font-weight:800; margin-top:6px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
 .kpi .delta { font-size:.84rem; margin-top:4px; font-weight:600; }
+.kpi .spark { display:block; width:100%; height:34px; margin-top:10px; overflow:visible; }
+.kpi .spark .area { opacity:.13; }
+.kpi .spark .ln { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round;
+  filter:drop-shadow(0 0 4px currentColor); }
+.kpi .spark .ln, .kpi .spark .area { clip-path:inset(0 100% 0 0); animation:sparkDraw 1.6s cubic-bezier(.6,0,.2,1) .5s forwards; }
+.kpi .spark .end { animation:endPulse 1.8s ease-in-out 2s infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes sparkDraw { to { clip-path:inset(0 0 0 0); } }
+@keyframes endPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.9); opacity:.6; } }
+.ticker { display:flex; align-items:center; gap:12px; margin:14px 0 4px; padding:9px 12px; border-radius:14px;
+  background:rgba(7,7,13,.6); border:1px solid rgba(69,214,160,.25); box-shadow:inset 0 0 30px rgba(69,214,160,.06); }
+.ticker .tag { flex:none; font:700 11px/1 'JetBrains Mono',monospace; color:#07070D; background:#45D6A0; padding:5px 8px; border-radius:6px;
+  letter-spacing:.08em; animation:glow 1.6s ease-in-out infinite; }
+.ticker .tape { overflow:hidden; flex:1; -webkit-mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);
+  mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent); }
+.ticker .track { display:flex; gap:34px; width:max-content; animation:marq 70s linear infinite; }
+.ticker:hover .track { animation-play-state:paused; }
+.ticker span { white-space:nowrap; font:600 13px/1.2 'JetBrains Mono',monospace; color:#CBD5E1; display:flex; align-items:center; gap:8px; }
+.ticker span i { width:7px; height:7px; border-radius:2px; display:inline-block; box-shadow:0 0 8px currentColor; }
+.ticker span em { font-style:normal; color:#64748B; }
+.ticker b.out { color:#F87171; } .ticker b.in { color:#4ADE80; }
 .up { color:#F87171; } .down { color:#34D399; } .muted { color:var(--muted); } .good { color:#34D399; }
 .d1{animation-delay:.04s}.d2{animation-delay:.1s}.d3{animation-delay:.16s}.d4{animation-delay:.22s}.d5{animation-delay:.28s}
 .pill { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; font-size:.78rem; font-weight:600;
@@ -124,40 +144,99 @@ def section(title: str, note: str = "") -> None:
     st.markdown(f'<div class="section">{esc(title)}<small>{esc(note)}</small></div>', unsafe_allow_html=True)
 
 
-def kpi(col, label: str, value: str, delta: str = "", tone: str = "muted", i: int = 1) -> None:
+def sparkline(values, color: str = "#C4B5FD") -> str:
+    """Tiny trend line (SVG) that draws itself; values are numbers only, so nothing user-written goes in."""
+    v = [float(x) for x in values if x == x]
+    if len(v) < 2:
+        return ""
+    lo, hi = min(v), max(v)
+    span = (hi - lo) or 1.0
+    pts = [(i * 100 / (len(v) - 1), 26 - (x - lo) / span * 22) for i, x in enumerate(v)]
+    line = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f} {y:.1f}" for i, (x, y) in enumerate(pts))
+    ex, ey = pts[-1]
+    return (f'<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">'
+            f'<path class="area" d="{line} L100 30 L0 30 Z" fill="{color}"/>'
+            f'<path class="ln" d="{line}" stroke="{color}"/>'
+            f'<circle class="end" cx="{ex:.1f}" cy="{ey:.1f}" r="2.2" fill="{color}"/></svg>')
+
+
+def kpi(col, label: str, value: str, delta: str = "", tone: str = "muted", i: int = 1, spark=None) -> None:
+    tint = {"up": "#F87171", "down": "#34D399", "good": "#34D399"}.get(tone, "#C4B5FD")
     col.markdown(f'<div class="card kpi d{i}"><div class="label">{esc(label)}</div><div class="value">{esc(value)}</div>'
-                 f'<div class="delta {tone}">{esc(delta)}</div></div>', unsafe_allow_html=True)
+                 f'<div class="delta {tone}">{esc(delta)}</div>{sparkline(spark, tint) if spark is not None else ""}</div>',
+                 unsafe_allow_html=True)
 
 
-def countup_hero(prefix: str, amount: float, currency: str, merchant: str, suffix: str, sub: str) -> None:
-    """Headline with an animated number (runs in a sandboxed iframe; all text escaped)."""
+def ticker(items: list[tuple[str, str, str, str]]) -> None:
+    """Stock-ticker tape of transactions: (date, merchant, signed amount, colour). Text is escaped."""
+    if not items:
+        return
+    cells = "".join(f'<span><i style="background:{c}"></i><em>{esc(d)}</em>{esc(m)} <b class="{"in" if a.startswith("+") else "out"}">'
+                    f'{esc(a)}</b></span>' for d, m, a, c in items)
+    st.markdown(f'<div class="ticker"><div class="tag">LIVE TAPE</div><div class="tape"><div class="track">{cells}{cells}</div></div></div>',
+                unsafe_allow_html=True)
+
+
+def countup_hero(prefix: str, amount: float, currency: str, merchant: str, suffix: str, sub: str,
+                 boot: list[str] | None = None) -> None:
+    """Headline card that boots like a terminal (typed lines + scan), then counts its number up with a
+    rotating neon border and a shower of coins. Runs in a sandboxed iframe; all text is escaped."""
     sym = SYMBOL.get(currency, "")
     locale = "en-IN" if currency == "INR" else "en-US"
+    lines = "".join(f'<div class="ln" style="animation-delay:{.15 + i * .42:.2f}s">{esc(t)}</div>'
+                    for i, t in enumerate(boot or []))
     st.iframe(f"""
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&display=swap" rel="stylesheet">
-    <div class="h"><div class="o"></div>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <div class="wrap"><div class="h"><div class="o"></div><canvas id="c"></canvas>
       <div class="t">{esc(prefix)} <span id="n" class="g">{esc(sym)}0</span> on <span class="m">{esc(merchant)}</span> {esc(suffix)}</div>
-      <div class="s">{esc(sub)}</div></div>
+      <div class="s">{esc(sub)}</div>
+      <div class="boot"><div class="scan"></div>{lines}</div></div></div>
     <style>
+      @property --a{{syntax:'<angle>';inherits:false;initial-value:0deg}}
       body{{margin:0;background:transparent;font-family:'Plus Jakarta Sans',sans-serif;color:#F1F5F9}}
-      .h{{position:relative;overflow:hidden;border-radius:24px;padding:26px 30px;border:1px solid rgba(255,255,255,.08);
+      .wrap{{position:relative;border-radius:24px;padding:1.5px;overflow:hidden;
+         background:conic-gradient(from var(--a),#8B5CF6,#EC4899,#FBBF24,#22D3EE,#8B5CF6);animation:rot 5s linear infinite}}
+      .h{{position:relative;overflow:hidden;border-radius:23px;padding:26px 30px;
          background:radial-gradient(900px 300px at 0% 0%,rgba(139,92,246,.35),transparent 60%),
-         radial-gradient(600px 240px at 100% 100%,rgba(236,72,153,.22),transparent 60%),#0E1022;
-         opacity:0;transform:translateY(12px);animation:in .7s cubic-bezier(.2,.7,.2,1) forwards}}
+         radial-gradient(600px 240px at 100% 100%,rgba(236,72,153,.22),transparent 60%),#0E1022}}
+      canvas{{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}}
       .o{{position:absolute;right:-50px;top:-70px;width:200px;height:200px;border-radius:50%;filter:blur(34px);opacity:.55;
          background:conic-gradient(#8B5CF6,#EC4899,#FBBF24,#8B5CF6);animation:sp 12s linear infinite}}
       .t{{position:relative;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.25}}
       .g{{background:linear-gradient(92deg,#FDE68A,#F9A8D4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
-         font-variant-numeric:tabular-nums}}
-      .m{{color:#FBBF24}} .s{{position:relative;color:#94A3B8;margin-top:8px;font-size:15px;font-weight:500}}
-      @media (max-width:520px){{.h{{padding:18px 20px}} .t{{font-size:22px}} .s{{font-size:13px;margin-top:6px}}}}
-      @keyframes in{{to{{opacity:1;transform:none}}}} @keyframes sp{{to{{transform:rotate(360deg)}}}}
+         font-variant-numeric:tabular-nums;display:inline-block}}
+      .g.land{{animation:land .8s cubic-bezier(.3,1.6,.5,1)}}
+      .m{{color:#FBBF24;display:inline-block;animation:wig 3.5s ease-in-out 3s infinite;transform-origin:50% 100%}}
+      .s{{position:relative;color:#94A3B8;margin-top:8px;font-size:15px;font-weight:500}}
+      .boot{{position:absolute;inset:0;background:#071212;padding:20px 28px;display:flex;flex-direction:column;justify-content:center;gap:6px;
+         font:600 15px/1.4 'JetBrains Mono',monospace;color:#45D6A0;animation:bootout 2.3s forwards;pointer-events:none}}
+      .boot .ln{{overflow:hidden;white-space:nowrap;max-width:0;width:max-content;border-right:2px solid transparent;
+         animation:type .4s steps(40) forwards,cur .4s step-end forwards}}
+      .boot .scan{{position:absolute;left:0;right:0;top:0;height:2px;background:#45D6A0;box-shadow:0 0 14px #45D6A0;animation:scan 1.4s ease-in-out forwards}}
+      .calm .boot{{display:none}}
+      @media (max-width:520px){{.h{{padding:18px 20px}} .t{{font-size:22px}} .s{{font-size:13px;margin-top:6px}} .boot{{font-size:12px;padding:14px 18px}}}}
+      @keyframes type{{to{{max-width:60ch}}}} @keyframes cur{{0%{{border-color:#45D6A0}}100%{{border-color:transparent}}}}
+      @keyframes scan{{0%{{top:0;opacity:1}}100%{{top:100%;opacity:0}}}}
+      @keyframes bootout{{0%,78%{{opacity:1;clip-path:inset(0 0 0 0)}}100%{{opacity:0;clip-path:inset(0 0 100% 0);visibility:hidden}}}}
+      @keyframes rot{{to{{--a:360deg}}}} @keyframes sp{{to{{transform:rotate(360deg)}}}}
+      @keyframes land{{40%{{transform:scale(1.18);filter:drop-shadow(0 0 14px #F9A8D4)}}}}
+      @keyframes wig{{0%,8%,100%{{transform:rotate(0)}}2%{{transform:rotate(-6deg)}}4%{{transform:rotate(5deg)}}6%{{transform:rotate(-3deg)}}}}
     </style>
     <script>
-      const target={float(amount):.2f}, el=document.getElementById('n'), t0=performance.now(), dur=1700;
+      let calm=false;
+      try{{const s=parent.localStorage.getItem('wdmmg-motion');calm=s?s==='calm':matchMedia('(prefers-reduced-motion: reduce)').matches;}}catch(e){{}}
+      if(calm)document.body.classList.add('calm');
+      const target={float(amount):.2f}, el=document.getElementById('n'), dur=1700, delay=calm?0:{2.1 if boot else 0};
       const f=n=>{repr(sym)}+Math.round(n).toLocaleString('{locale}');
-      function tick(t){{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);el.textContent=f(target*e);if(p<1)requestAnimationFrame(tick);}}
-      requestAnimationFrame(tick);
+      setTimeout(()=>{{const t0=performance.now();
+        (function tick(t){{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);el.textContent=f(target*e);
+          if(p<1)requestAnimationFrame(tick);else{{el.classList.add('land');if(!calm)coins();}}}})(t0);}},delay*1000);
+      function coins(){{const c=document.getElementById('c'),g=c.getContext('2d'),w=c.width=c.offsetWidth,h=c.height=c.offsetHeight;
+        const ps=Array.from({{length:46}},()=>({{x:el.offsetLeft+el.offsetWidth/2,y:el.offsetTop+20,vx:(Math.random()-.5)*9,vy:-3-Math.random()*7,
+          r:Math.random()*6.28,s:12+Math.random()*10,k:['#FDE68A','#F9A8D4','#C4B5FD'][Math.floor(Math.random()*3)]}}));
+        let n=0;(function fr(){{g.clearRect(0,0,w,h);ps.forEach(p=>{{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.r+=.2;g.save();g.translate(p.x,p.y);g.rotate(p.r);
+          g.globalAlpha=Math.max(0,1-n/70);g.fillStyle=p.k;g.font='800 '+p.s+'px Plus Jakarta Sans';g.fillText('₹',-p.s/3,p.s/3);g.restore();}});
+          if(++n<70)requestAnimationFrame(fr);else g.clearRect(0,0,w,h);}})();}}
     </script>""", height=150)
 
 

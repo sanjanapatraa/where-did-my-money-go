@@ -14,7 +14,7 @@ from wdmmg.datasets import INFLOW, SPEND, TAXONOMY
 from wdmmg.store import QUERIES
 
 from . import scenes, state
-from .theme import PALETTE, esc, kpi, money, page_header, section, style, countup_hero
+from .theme import PALETTE, countup_hero, esc, kpi, money, page_header, section, style, ticker
 
 ROOT = state.ROOT
 MONTHS_FMT = "%B %Y"
@@ -287,20 +287,31 @@ def dashboard():
         visits = int(pick["visits"])
         countup_hero("You spent", pick["spend"], cur, str(pick["merchant"]).title(), "this month",
                      f"{visits} payment{'s' if visits != 1 else ''} · {pick['category']} · "
-                     f"{pick['spend'] / max(row['spend'], 1):.0%} of everything you spent")
+                     f"{pick['spend'] / max(row['spend'], 1):.0%} of everything you spent",
+                     boot=[f"> wdmmg scan --month {_month_label(m).lower().replace(' ', '-')}",
+                           f"> {int((a.txns['date'].dt.strftime('%Y-%m') == m).sum()):,} transactions read · "
+                           f"{a.txns.loc[a.txns['date'].dt.strftime('%Y-%m') == m, 'merchant'].nunique():,} merchants",
+                           f"> biggest habit found ▸ {str(pick['merchant']).title()}"])
+    mt = a.txns[a.txns["date"].dt.strftime("%Y-%m") == m].sort_values("date", ascending=False).head(36)
+    ticker([(d.strftime("%d %b"), str(mer)[:22],
+             ("+" if dr == "credit" else "−") + money(amt, cur), PALETTE.get(cat, "#CBD5E1"))
+            for d, mer, amt, dr, cat in zip(mt["date"], mt["merchant"], mt["amount"], mt["direction"], mt["category"])])
 
     c = st.columns(4)
+    hist = ms.sort_index().loc[:m].tail(8)  # up to 8 months ending at the chosen one, for the sparklines
     mom = row["mom_change_pct"]
     kpi(c[0], "Spent", money(row["spend"], cur),
         "first month" if pd.isna(mom) else f"{'▲' if mom > 0 else '▼'} {abs(mom):.1f}% vs last month",
-        "muted" if pd.isna(mom) else ("up" if mom > 0 else "down"), 1)
+        "muted" if pd.isna(mom) else ("up" if mom > 0 else "down"), 1, spark=hist["spend"])
     sr = row["savings_rate_pct"]
     kpi(c[1], "Savings rate", "–" if pd.isna(sr) else f"{sr:.0f}%", f"income {money(row['income'], cur)}",
-        "good" if (not pd.isna(sr) and sr >= 20) else "up", 2)
-    kpi(c[2], "Moved, not spent", money(row["moved_out"], cur), "transfers · EMIs · investments", "muted", 3)
+        "good" if (not pd.isna(sr) and sr >= 20) else "up", 2, spark=hist["savings_rate_pct"])
+    kpi(c[2], "Moved, not spent", money(row["moved_out"], cur), "transfers · EMIs · investments", "muted", 3,
+        spark=hist["moved_out"])
     fc = a.forecast
     kpi(c[3], "Next month (forecast)", money(fc["point"], cur) if fc else "–",
-        f"80% range {money(fc['low'], cur)} – {money(fc['high'], cur)}" if fc else "needs 3+ months", "muted", 4)
+        f"80% range {money(fc['low'], cur)} – {money(fc['high'], cur)}" if fc else "needs 3+ months", "muted", 4,
+        spark=list(hist["spend"]) + [fc["point"]] if fc else None)
 
     left, right = st.columns([1, 1.35], gap="medium")
     mc = cm[cm["month"] == m]
@@ -329,7 +340,7 @@ def dashboard():
                 customdata=mv["mom_change_pct"], hovertemplate="%{y}: %{text} (%{customdata:+.0f}%)<extra></extra>"))
             fig.update_layout(title="Biggest changes vs last month")
             style(fig, 430, legend=False)
-            pad = mv["delta"].abs().max() * 0.45
+            pad = mv["delta"].abs().max() * 0.62
             fig.update_xaxes(visible=False, range=[min(0, mv["delta"].min()) - pad, max(0, mv["delta"].max()) + pad])
             fig.update_layout(margin=dict(l=8, r=8, t=48, b=8), clickmode="event+select")
             ev = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key=f"movers_{m}")

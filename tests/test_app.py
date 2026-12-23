@@ -34,3 +34,14 @@ def test_motion_layer_survives_streamlit_sanitiser():
     assert _check(FX_CSS) and _check(FX_JS)
     import inspect, ui.fx
     assert "unsafe_allow_javascript=True" in inspect.getsource(ui.fx.install)
+    from ui.fx_show import SHOW_CSS, SHOW_JS
+    assert _check(SHOW_CSS) and _check(SHOW_JS)
+    assert "fx_show.install()" in inspect.getsource(ui.fx.install)
+    # calm mode is a class the script sets (OS setting or the switch), so the switch can override the OS
+    assert "html.fx-calm" in FX_CSS and "wdmmg-motion" in FX_JS and "wdmmg-motion" in SHOW_JS
+
+
+def test_kpi_sparkline_is_numbers_only():
+    from ui.theme import sparkline
+    svg = sparkline([3, 5, float("nan"), 4])
+    assert svg.startswith("<svg") and "<script" not in svg and sparkline([1]) == ""

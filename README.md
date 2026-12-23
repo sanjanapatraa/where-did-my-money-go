@@ -145,6 +145,14 @@ predict) that boot with a typed terminal line and a scan sweep, then build piece
 statement you loaded, including a live prediction from the trained categoriser. Play them one at a time, run all four
 at once, or replay. Page changes type a matching `wdmmg open --page …` line on the transition curtain.
 
+A second layer (`ui/fx_show.py`) turns it up: five page transitions take turns (circle curtain, falling
+shutters, a tile storm from where you clicked, a diagonal neon blade, an RGB glitch), every chart builds itself
+(bars grow from zero, donut and sunburst slices spin in, lines draw, calendar squares pop, Sankey streams pour) under
+a scan line with a typed `> render …` tag, headings decode from random glyphs, number cards flip in with sparklines,
+the dashboard headline boots like a terminal before a coin burst, a live tape of your transactions scrolls past, and
+a ghost cursor shows first-time visitors what can be clicked. A switch in the corner flips between full and calm
+motion; calm is the default when the device asks for reduced motion.
+
 The dashboard is interactive: a money-flow (Sankey) diagram from income to categories and savings, a sunburst you
 click to zoom from category into merchants, bars you click to drill into a category, a spending calendar where
 clicking a day lists that day's payments, and a "Play your year" race that animates running totals month by month.

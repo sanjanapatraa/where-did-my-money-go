@@ -45,6 +45,14 @@ header[data-testid="stHeader"] { background:transparent; }
 .kpi .label { color:var(--muted); font-size:.74rem; text-transform:uppercase; letter-spacing:.1em; font-weight:600; }
 .kpi .value { font-size:1.85rem; font-weight:800; margin-top:6px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
 .kpi .delta { font-size:.84rem; margin-top:4px; font-weight:600; }
+@media (max-width:700px) {
+  .modebar-container { display:none !important; }                 /* plotly toolbar covers titles on phones */
+  .stMarkdown table { display:block; overflow-x:auto; white-space:nowrap; font-size:.85rem; }
+  .page-title { font-size:1.9rem; } .page-sub { font-size:.92rem; } .section { font-size:1.02rem; }
+  .section small { display:block; margin:2px 0 0; font-size:.78rem; }
+  .kpi .value { font-size:1.6rem; } .card { padding:16px 18px; }
+  .block-container { padding-left:.9rem !important; padding-right:.9rem !important; }
+}
 .kpi .spark { display:block; width:100%; height:34px; margin-top:10px; overflow:visible; }
 .kpi .spark .area { opacity:.13; }
 .kpi .spark .ln { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round;
@@ -240,12 +248,26 @@ def countup_hero(prefix: str, amount: float, currency: str, merchant: str, suffi
     </script>""", height=150)
 
 
+def is_phone() -> bool:
+    """True for phone browsers (User-Agent), so charts can pick a phone-friendly layout server-side."""
+    try:
+        ua = st.context.headers.get("User-Agent", "") or ""
+    except Exception:  # bare mode / tests
+        return False
+    return any(k in ua for k in ("Mobi", "Android", "iPhone"))
+
+
 def style(fig: go.Figure, height: int = 380, legend: bool = True) -> go.Figure:
+    phone = is_phone()
     fig.update_layout(
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=height,
-        margin=dict(l=8, r=8, t=48, b=8), font=dict(family="Plus Jakarta Sans, sans-serif", color="#CBD5E1"),
-        title=dict(font=dict(size=15, color="#F1F5F9"), x=0, xanchor="left"),
-        legend=dict(orientation="h", y=-0.18, font=dict(size=11)) if legend else dict(visible=False),
+        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        height=height + (90 if phone and legend else 0),
+        margin=dict(l=8, r=8, t=48, b=8),
+        font=dict(family="Plus Jakarta Sans, sans-serif", color="#CBD5E1", size=10.5 if phone else 12),
+        title=dict(font=dict(size=14 if phone else 15, color="#F1F5F9"), x=0, xanchor="left"),
+        # on phones the legend sits at the very bottom of the figure, below any rotated axis labels
+        legend=(dict(orientation="h", yref="container", y=0, yanchor="bottom", font=dict(size=10)) if phone else
+                dict(orientation="h", y=-0.18, font=dict(size=11))) if legend else dict(visible=False),
         showlegend=legend, hoverlabel=dict(font_family="Plus Jakarta Sans", bgcolor="#1E1B4B", bordercolor="#8B5CF6"),
         transition=dict(duration=500, easing="cubic-in-out"), bargap=0.25,
     )

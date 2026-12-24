@@ -130,6 +130,8 @@ SHOW_CSS = r"""
   border-radius:999px; cursor:pointer; font:700 12px/1 'Plus Jakarta Sans',sans-serif; color:#E9D5FF; letter-spacing:.02em;
   background:rgba(20,14,44,.82); border:1px solid rgba(196,181,253,.3); backdrop-filter:blur(10px); transition:transform .2s, border-color .2s; }
 #fx-motion:hover { transform:translateY(-2px); border-color:#F472B6; }
+@media (max-width:700px) { #fx-motion { left:10px; bottom:10px; padding:7px 9px; } #fx-motion span:last-child { display:none; }
+  #fx-toast { left:12px; right:12px; bottom:52px; max-width:none; } }
 #fx-motion .sw { width:26px; height:14px; border-radius:8px; background:#334155; position:relative; transition:background .25s; }
 #fx-motion .sw::after { content:""; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:#fff; transition:left .25s; }
 #fx-motion.on .sw { background:linear-gradient(90deg,#8B5CF6,#EC4899); } #fx-motion.on .sw::after { left:14px; }

@@ -66,6 +66,8 @@ body.fx-pointer #fx-dot, body.fx-pointer #fx-ring { opacity:1; }
 
 /* scroll reveal (only ever added by the script, so nothing hides without JavaScript) */
 .fx-r { opacity:0; transform:perspective(1400px) rotateX(16deg) translateY(70px) scale(.95); transform-origin:50% 100%; filter:blur(10px); }
+/* Plotly measures its box while it renders: a tilted or scaled parent would make it draw squashed charts */
+.fx-r:not(.fx-in):has([data-testid="stPlotlyChart"]), .fx-r:not(.fx-in):has(.js-plotly-plot) { transform:translateY(70px); }
 .fx-r.fx-in { opacity:1; transform:none; filter:none;
   transition:opacity .8s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1), filter .8s ease;
   transition-delay:var(--fx-d,0ms); }

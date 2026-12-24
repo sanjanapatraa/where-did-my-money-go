@@ -14,7 +14,7 @@ from wdmmg.datasets import INFLOW, SPEND, TAXONOMY
 from wdmmg.store import QUERIES
 
 from . import scenes, state
-from .theme import PALETTE, countup_hero, esc, kpi, money, page_header, section, style, ticker
+from .theme import PALETTE, countup_hero, esc, is_phone, kpi, money, page_header, section, style, ticker
 
 ROOT = state.ROOT
 MONTHS_FMT = "%B %Y"
@@ -143,7 +143,10 @@ def _interactive(a, m, cur, row, mc) -> None:
                       value=list(inflow.values) + vals_sink,
                       color=[rgba(c) for c in colors[:mid]] + [rgba(c) for c in colors[mid + 1:]],
                       hovertemplate="%{source.label} → %{target.label}<br><b>%{value:,.0f}</b><extra></extra>")))
-        st.plotly_chart(style(fig, 420, legend=False), width="stretch")
+        style(fig, 520 if is_phone() else 420, legend=False)
+        if is_phone():
+            fig.update_traces(textfont=dict(size=9), node=dict(pad=12, thickness=12))
+        st.plotly_chart(fig, width="stretch")
 
     left, right = st.columns([1, 1], gap="medium")
     # ---- zoomable sunburst: category -> merchant
@@ -322,9 +325,14 @@ def dashboard():
         fig.add_annotation(text=f"<b>{money(row['spend'], cur)}</b><br><span style='font-size:12px;color:#94A3B8'>"
                                 f"{int(mc['txns'].sum())} payments</span>", showarrow=False, font=dict(size=20))
         fig.update_layout(title="Where it went")
-        style(fig, 430)
-        fig.update_layout(legend=dict(orientation="v", x=1.0, y=0.5, yanchor="middle", font=dict(size=11)),
-                          margin=dict(l=0, r=0, t=48, b=0))
+        if is_phone():  # legend under the donut, two columns, so nothing gets cut off
+            style(fig, 520)
+            fig.update_layout(legend=dict(orientation="h", x=0, y=-0.02, yanchor="top", font=dict(size=9.5), entrywidth=0.5,
+                                          entrywidthmode="fraction"), margin=dict(l=0, r=0, t=48, b=0))
+        else:
+            style(fig, 430)
+            fig.update_layout(legend=dict(orientation="v", x=1.0, y=0.5, yanchor="middle", font=dict(size=11)),
+                              margin=dict(l=0, r=0, t=48, b=0))
         st.plotly_chart(fig, width="stretch")
     with right:
         mv = mc.dropna(subset=["prev_spend"]).assign(delta=lambda d: d["spend"] - d["prev_spend"])
@@ -340,7 +348,11 @@ def dashboard():
                 customdata=mv["mom_change_pct"], hovertemplate="%{y}: %{text} (%{customdata:+.0f}%)<extra></extra>"))
             fig.update_layout(title="Biggest changes vs last month")
             style(fig, 430, legend=False)
-            pad = mv["delta"].abs().max() * 0.62
+            pad = mv["delta"].abs().max() * (0.9 if is_phone() else 0.62)
+            if is_phone():  # short labels leave room for the amounts on a narrow screen
+                fig.update_yaxes(tickmode="array", tickvals=list(mv["category"]),
+                                 ticktext=[c.split(" & ")[0] for c in mv["category"]])
+                fig.update_traces(textfont=dict(size=10))
             fig.update_xaxes(visible=False, range=[min(0, mv["delta"].min()) - pad, max(0, mv["delta"].max()) + pad])
             fig.update_layout(margin=dict(l=8, r=8, t=48, b=8), clickmode="event+select")
             ev = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key=f"movers_{m}")
@@ -390,7 +402,10 @@ def merchants():
         fig.update_traces(textposition="inside", marker_cornerradius=5,
                           hovertemplate="<b>%{y}</b><br>%{x:,.0f}<extra></extra>")
         fig.update_layout(title=f"Top merchants · {_month_label(m)}", yaxis=dict(categoryorder="total ascending"))
-        st.plotly_chart(style(fig, 470), width="stretch")
+        style(fig, 470)
+        if is_phone():
+            fig.update_xaxes(nticks=4, tickangle=0)
+        st.plotly_chart(fig, width="stretch")
     with right:
         w = a.insights["weekday_pattern"]
         w["day"] = w["dow"].map(dict(enumerate(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])))
@@ -555,15 +570,21 @@ def personality():
     rows = [{"persona": f"{lab.replace('The ', '')}", "category": c, "you": float(p["shares"].get(c, 0)) * 100,
              "trigger": t * 100} for c, t, lab in RULES]
     r = pd.DataFrame(rows).sort_values("you")
+    if is_phone():  # persona names alone keep the bars readable on a narrow screen
+        r["category"] = ""
     fig = go.Figure()
-    fig.add_bar(x=r["you"], y=r["persona"] + " · " + r["category"], orientation="h", name="You",
+    ylab = r["persona"] + r["category"].map(lambda c: f" · {c}" if c else "")
+    fig.add_bar(x=r["you"], y=ylab, orientation="h", name="You",
                 marker=dict(color=["#EC4899" if y >= t else "#6366F1" for y, t in zip(r["you"], r["trigger"])],
                             cornerradius=6), hovertemplate="you: %{x:.1f}%<extra></extra>")
-    fig.add_scatter(x=r["trigger"], y=r["persona"] + " · " + r["category"], mode="markers", name="Trigger",
+    fig.add_scatter(x=r["trigger"], y=ylab, mode="markers", name="Trigger",
                     marker=dict(symbol="line-ns", size=22, line=dict(width=3, color="#FBBF24")),
                     hovertemplate="trigger: %{x:.0f}%<extra></extra>")
     fig.update_xaxes(ticksuffix="%")
-    st.plotly_chart(style(fig, 360), width="stretch")
+    style(fig, 360)
+    if is_phone():
+        fig.update_xaxes(nticks=4, tickangle=0)
+    st.plotly_chart(fig, width="stretch")
     st.caption(f"Savings rate {p['savings_rate']:.0%} (30%+ with no trigger crossed → Steady Saver). "
                "A bar past its yellow line triggers that persona; the biggest relative overshoot wins.")
 
